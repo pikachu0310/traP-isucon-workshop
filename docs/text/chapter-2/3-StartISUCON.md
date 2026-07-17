@@ -1,9 +1,10 @@
-# ベンチマーカーを動して、計測しよう
+# ベンチマーカーを動かして、計測しよう
 
 ## ベンチマーカーが動くように、設定をする。
 [PISCONドキュメントページ](https://piscon.trap.jp/docs)によると、サーバー内の`/etc/nginx/sites-available/isucondition.conf`ファイルを書き換える必要があります。  
 ファイル編集コマンド`nano`や`vim`を使っても良いのですが、あまりここで躓いて欲しくないので、以下のコマンドを用意しました。サーバーに入って、以下のコマンドを実行してください。
 ```shell
+sudo cp /etc/nginx/sites-available/isucondition.conf /etc/nginx/sites-available/isucondition.conf.bak
 sudo bash -c 'cat <<EOL > /etc/nginx/sites-available/isucondition.conf
 server {
     # listen 443 ssl http2;
@@ -27,6 +28,7 @@ sudo systemctl reload nginx # Nginxの設定を再読み込み
 
 また、今回はもう1つ変更しなければならないファイルがあるため、以下のコマンドもサーバー内で実行してください。ただし、`isucondition-1.t.isucon.dev`の数字は、サーバーのN台目の数字に合わせてください！(3台目であれば`isucondition-3.t.isucon.dev`)  
 ```shell
+cp /home/isucon/env.sh /home/isucon/env.sh.bak
 sudo bash -c 'cat <<EOL > /home/isucon/env.sh 
 MYSQL_HOST="127.0.0.1"
 MYSQL_PORT=3306
@@ -41,6 +43,7 @@ EOL
 上記のコマンドで環境変数を書き換えたら、以下のコマンドでアプリを再起動して反映させます。
 ```shell
 sudo systemctl restart isucondition.go.service # アプリ(isucondition)の再起動
+sudo systemctl --no-pager status isucondition.go.service # 正常に起動したか確認
 ```
 
 これで、ベンチマークが正常に実行できます。
@@ -48,14 +51,14 @@ sudo systemctl restart isucondition.go.service # アプリ(isucondition)の再�
 ## 初めての計測
 改めて、再度ベンチマークを回しましょう！  
 ベンチマークを回してる間に、サーバー上で`htop`と入力し実行しましょう。  
-`htop`とは、`Ubuntu`にデフォルトで入っている`process viewer`のことです。  
-![](3-img/img.png)
+`htop`とは、CPUやメモリをどのプロセスが使っているかを見る`process viewer`です。環境に入っていない場合は`top`でも確認できます。  
+![](../chapter-3/4-img/img_3.png)
 左上に書いてあるのが、CPU使用率です。このサーバーは2コアで、どちらもフルに動いていますね。  
 ベンチマークが走っている証です。  
 CPUの所をクリックすると、CPU使用率の高い順にプロセスがソートされます。  
 画像では、1番上のmysqlプロセスが145%ものCPUを使っていますね。2番目がアプリケーションで50%です。  
-明らかにデーターベースがボトルネックとなっていそうだと分かります。  
-`htop`は、`exit`コマンドで抜けれます。
+データベースがボトルネックの候補になっていそうだと分かります。ただし、CPU使用率だけでは断定できないので、後の章でログも見て確かめていきます。  
+`htop`は、`q`キーで終了できます。
 
 ## 初めてのスコア
 ベンチマークが終わると、スコアが出てきます。
@@ -82,8 +85,8 @@ ReadCriticalCondition: 187
 初期状態でのスコアは9372点でした！ようやくISUCONが始まりましたね！
 
 :::tip
-- 点数が1000点で固定化されてされて困ってる人へ
+- 点数が1000点で固定されて困ってる人へ
     - `cat ~/env.sh`の`isucondition-1.t.isucon.dev`の数字を、サーバーN台目のNに合わせてください！
-        - 例: サーバー3代目のインスタンスの場合、`nano ~/env.sh`で`isucondition-3.t.isucon.dev`に書き換える
+        - 例: サーバー3台目のインスタンスの場合、`nano ~/env.sh`で`isucondition-3.t.isucon.dev`に書き換える
     - その後、`sudo systemctl restart isucondition.go.service`を実行して反映させてください。
 :::

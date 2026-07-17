@@ -10,30 +10,31 @@
 サーバーから GitHub にアクセスするために、公開鍵認証を行います。  
 サーバー上で以下のコマンドを実行して下さい。
 ```shell
-mkdir ~/.ssh && chmod 744 ~/.ssh/
+install -d -m 700 ~/.ssh
 cd ~/.ssh
-ssh-keygen -t ed25519 # 入力を複数回求められるが、全部何も入力せずにEnterで良い
-cat id_ed25519.pub
+ssh-keygen -t ed25519 -f ~/.ssh/github_deploy_key # 入力を複数回求められるが、全部何も入力せずにEnterで良い
+cat github_deploy_key.pub
 
 ```
 これで、秘密鍵と公開鍵ができました。次に以下のコマンドを実行して`config`ファイルに設定を書き込みます。
 ```shell
-cat >> ~/.ssh/config <<EOL
+cat >> ~/.ssh/config <<'EOL'
 Host github.com
   HostName github.com
-  IdentityFile ~/.ssh/id_ed25519
+  IdentityFile ~/.ssh/github_deploy_key
+  IdentitiesOnly yes
   User git
 EOL
 ```
 最後に、以下のコマンドを実行して`config`ファイルの権限を変更します。
 ```shell
-chmod 644 config
-sudo chown isucon config
+chmod 600 ~/.ssh/config ~/.ssh/github_deploy_key
+chmod 644 ~/.ssh/github_deploy_key.pub
 ```
 
 ## GitHub に公開鍵を登録し、GitHub と公開鍵認証できるようにする
 https://github.com/new にアクセスして、新しいリポジトリを作成します。  
-今回は練習なのでパブリックでも良いのですが、本番は**必ずプライベートリポジトリ** で作りましょう。
+練習でも、本番と同じように**プライベートリポジトリ**で作りましょう。
 :::danger 
 **本番は必ずprivateリポジトリとして作成すること。**
 
@@ -47,7 +48,7 @@ https://github.com/new にアクセスして、新しいリポジトリを作成
 
 リポジトリを作成したら、`Settings`から`Deploy keys`を選択し、`Add deploy key`を押します。
 ![](0-img/img.png)
-Key の欄に、先ほど作成した公開鍵(`cat ~/.ssh/id_ed25519.pub`)を貼り付けます。  
+Key の欄に、先ほど作成した公開鍵(`cat ~/.ssh/github_deploy_key.pub`)を貼り付けます。  
 Title は何でも良いです。  
 **Allow write access** にチェックを入れて(忘れずに！)`Add key`を押します。
 ![](0-img/img-1.png)
@@ -122,32 +123,34 @@ drwxrwxr-x 12 isucon 4.0K Apr 28  2022 ..
 ```
 `isucondition`というファイルがバイナリファイルで`9.4M`と容量がでかいので、`.gitignore`に追加しようと思ったのですが、`.gitignore`ファイルで既に設定されていますね。  
 
-同様に`sql`の中身を確認すると、`1_InitData.sql`が大きいので、`.gitignore`に追加します。(実は`~/webapp`内の`.gitignore`に書かれてますが、練習ということで)  
+同様に`sql`の中身も確認します。`1_InitData.sql`は大きいですが、今回は`~/webapp/.gitignore`ですでに除外されています。重複して設定する必要はないので、内容を確認するだけにします。  
 ```shell
 cd ~/webapp/sql
 ls -la
-echo "1_InitData.sql" >> .gitignore
+cat ../.gitignore
 ```
 
 ### GitHub にアップロードする
-まずは、自分のGitHubのアカウントでGitHubにコミットするために、以下の設定しましょう。(自分のメアドと名前に置き換えて)
+まずは、`~/webapp`をGitリポジトリにして、自分の名前とメールアドレスを設定しましょう。(自分のメアドと名前に置き換えて)
 ```shell
-git config --global user.email "pikachu13711@gmail.com"
-git config --global user.name "pikachu0310"
-```
-次に、`~/`に戻って、以下のコマンドを実行し、GitHubにアップロードします。  
-以下のコマンドを順番に実行します。  
-ただし、7行目の`git@github.com:pikachu0310/isucon-workshop-2024.git`を自分のリポジトリに置き換えてください。
-```shell
-cd ~
+cd ~/webapp
 git init
-git add webapp/go webapp/sql
+git config user.email "YOUR_EMAIL"
+git config user.name "YOUR_NAME"
+```
+次に、以下のコマンドを実行し、GitHubにアップロードします。`~`全体をGit管理すると、`.ssh`などの秘密情報を誤って追加する危険があるので、必ず`~/webapp`で作業してください。  
+以下のコマンドを順番に実行します。  
+ただし、リモートURLは自分のリポジトリに置き換えてください。
+```shell
+cd ~/webapp
+git add .gitignore go sql
 git status # 確認
 git commit -m ":tada: Initial commit"
 git branch -M main
-git remote add origin git@github.com:pikachu0310/isucon-workshop-2024.git
+git remote add origin git@github.com:YOUR_ACCOUNT/YOUR_REPOSITORY.git
 git push -u origin main
 ```
+`git status`には、ビルド済みの大きなバイナリや秘密鍵が含まれていないことを必ず確認してください。
 これで、GitHub にアップロードできました！自分のレポジトリにアクセスして、確認してみましょう。
 ![](0-img/img-2.png)
 
@@ -156,12 +159,12 @@ GitHub にアップロードしたファイルを手元に持ってきます。
 分かる人は好きなところにクローンしてください。  
 以下のコマンドは、自分のPC上で実行してください。  
 ```shell
-mkdir github
+mkdir -p github
 cd github
 git clone 自分のレポジトリURL
 ```
 これで、サーバー上のファイルが手元に来ました！  
-これからは、手元でファイルを編集してGitHubにPushし、サーバー上でPullすることで、手元のファイルの変更をサーバー上に反映させます。
+これからは、手元でファイルを編集してGitHubにPushし、サーバー上の`~/webapp`でPullすることで、手元のファイルの変更をサーバー上に反映させます。
 試しに`README.md`を作って、GitHubにPushしてみましょう。  
 これからは贅沢にもテキストエディタが使えるので、好きなテキストエディタで`README.md`を書きましょう。例えば以下のように描きます。
 ```markdown
@@ -195,9 +198,9 @@ git push
 ```
 GitHub上の変更をサーバーに反映させる。(サーバー上で実行)
 ```shell
-cd ~ && git pull
+cd ~/webapp && git pull --ff-only
 cat README.md
 ```
 これで`README.md`が表示されれば、成功です！
-これで`webapp/go/main.go`や`webapp/sql/01_schema.sql`ファイルをわざわざサーバー上で編集する必要が無くなり、ローカルでコーディングできるようになりました！
+これで`go/main.go`や`sql/0_Schema.sql`ファイルをわざわざサーバー上で編集する必要が無くなり、ローカルでコーディングできるようになりました！
 ![](0-img/img-3.png)

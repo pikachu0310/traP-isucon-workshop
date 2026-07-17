@@ -9,13 +9,13 @@ import fs from "fs";
 import path from "path";
 
 const ogDescription = "ISUCON workshop for beginners in traP";
-const ogImage = "/assets/image/logo.png";
+const ogImage = "https://isucon-workshop.trap.show/assets/image/logo.png";
 const ogTitle = "ISUCON初心者向け講習会";
-const ogUrl = "https://vitepress-lecture-template.trap.show/";
+const ogUrl = "https://isucon-workshop.trap.show/";
 
 // https://vitepress.dev/reference/site-config
 export default defineConfig({
-  lang: "jp",
+  lang: "ja",
   title: ogTitle,
   description: ogDescription,
   head: [
@@ -46,7 +46,7 @@ export default defineConfig({
       { text: "AIで自走する", link: "/text/chapter-5/0-AIAgentRoute" },
     ], //画面右上の案内表示
     socialLinks: [
-      { icon: "github", link: "https://github.com/vuejs/vitepress" }, //githubへのリンク表示ができます
+      { icon: "github", link: "https://github.com/pikachu0310/traP-isucon-workshop" }, //githubへのリンク表示ができます
     ],
     sidebar: generateSidebar("text", "docs", "chapter"),
     search: {

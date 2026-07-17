@@ -1,10 +1,17 @@
 # スロークエリログ (pt-query-digest)
 スロークエリログを解析することで、実行に時間がかかっているクエリを見つけ出します。
 
+この章では、次の順番で進めます。最初は出力の量にびっくりするかもしれませんが、全部を一度に理解しなくても大丈夫です！
+
+1. スロークエリログを有効にする
+2. `pt-query-digest`で、時間のかかっているクエリを探す
+3. `Rows examine`や`EXPLAIN`を見て、遅い理由を考える
+4. Indexを追加し、もう一度計測して比べる
+
 ## スロークエリログの設定
 
 MySQLには実行時間が長いSQLクエリを記録するスロークエリログ機能があり、これはボトルネックの特定に役立ちます。  
-しかし、デフォルトではこの機能はOFFです。  スロークエリログをONにするには、MySQLの設定ファイル(`/etc/mysql/mariadb.conf.d/50-server.cnf`)を直接編集します。  
+しかし、デフォルトではこの機能はOFFです。スロークエリログをONにするには、MySQLの設定ファイル(`/etc/mysql/mariadb.conf.d/50-server.cnf`)を直接編集します。  
 設定ファイルを表示するには、サーバー上で`cat /etc/mysql/mariadb.conf.d/50-server.cnf`を実行します。
 ```:line-numbers=64{2,3,13}
 # Enable the slow query log to see queries with especially long duration
@@ -23,9 +30,13 @@ MySQLには実行時間が長いSQLクエリを記録するスロークエリロ
 
 # This group is only read by MariaDB-10.3 servers.
 ```
-とても長いファイルですが、65, 66 行目にスロークエリの設定があります。  
-65, 66 行目の先頭にある`#`を削除し、`long_query_time`を`0`に変更します。  
-また、128 行目の`[mariadb]`の下に`slow_query_log`を追加します。  
+とても長いファイルですが、この環境では65, 66 行目にスロークエリの設定があります。環境によって行番号は変わるので、コメントの文や設定名を目印に探してください。  
+`slow_query_log_file`と`long_query_time`の先頭にある`#`を削除し、`long_query_time`を`0`に変更します。  
+また、`[mariadb]`の下に`slow_query_log`を追加します。  
+念のため、編集前の設定をコピーしておきましょう。
+```shell
+sudo cp /etc/mysql/mariadb.conf.d/50-server.cnf /etc/mysql/mariadb.conf.d/50-server.cnf.bak
+```
 `sudo nano /etc/mysql/mariadb.conf.d/50-server.cnf`で書き換えましょう。(`vim`でも大丈夫です。)
 ```:line-numbers=64{2,3,13,14}
 # Enable the slow query log to see queries with especially long duration
@@ -80,14 +91,14 @@ MariaDB [(none)]> show variables like 'slow%';
 3 rows in set (0.001 sec)
 ```
 上の6行目を見ると、`slow_query_log`が`ON`になっています。  
-これでスロークエリログが有効になりました！(`exit`で抜けれます。)  
+これでスロークエリログが有効になりました！(`exit`で抜けられます。)  
 
 ## スロークエリを解析するツールを導入する
 
 今回は`pt-query-digest`というツールを使います。  
 以下のコマンドを実行して、`pt-query-digest`をインストールしましょう。
 ```shell
-mkdir ~/tools
+mkdir -p ~/tools
 cd ~/tools
 wget https://github.com/percona/percona-toolkit/archive/refs/tags/v3.6.0.tar.gz
 tar zxvf v3.6.0.tar.gz
@@ -318,14 +329,12 @@ sudo pt-query-digest --filter 'length($$event->{arg}) <= 2000' /var/log/mysql/my
 :::
 ## ログローテーションについて
 次回ベンチマークを実行時、ログファイルは新しく生成されるのではなく、既存のログファイルに追記されてしまいます。  
-各ベンチマークのログで解析したい競技中は、毎回のベンチマークでログファイルを削除や移動することで、ログファイルを再生成させるということをします。  
-スロークエリログの場合は、解析した結果をどこかへ保存しておいて、生ログは消してしまう人が多いと思います。  
-解析した結果を`~/log`に保存し、生のログファイルを削除するには、以下のコマンドを実行します。
+各ベンチマークのログだけを解析したい競技中は、解析結果を保存したあと、生のログファイルを空にして次の計測に備えることがあります。  
+解析した結果を`~/log`に保存し、生のログファイルを空にするには、以下のコマンドを実行します。
 ```shell
-mkdir ~/log 
+mkdir -p ~/log
 sudo pt-query-digest /var/log/mysql/mariadb-slow.log > ~/log/$(date +mysql-slow.log-%m-%d-%H-%M -d "+9 hours")
-sudo rm /var/log/mysql/mariadb-slow.log
-sudo systemctl restart mysql # MySQLのログの出力先を消したため、再起動してログファイルを再生成
+sudo truncate -s 0 /var/log/mysql/mariadb-slow.log
 ```
 これを毎回ベンチマークを回すときに手動でやると、面倒だし忘れるので、シェルスクリプト等を用いて自動化すると良いでしょう。
 
@@ -391,19 +400,19 @@ SELECT * FROM `isu_condition` WHERE `jia_isu_uuid` = '9bf796ff-623a-4f24-8f67-46
 長々と書いてありますが、7, 8 行目の`total`の部分に先ほど見たまとめと同じ情報(`187s`)があります。  
 
 ここで重要なのは、`Rows examine`です。これは、クエリに対してレスポンスを返すまでに**走査した行数のことです。**  
-データーベース君は、求められた条件にマッチする値を返すために、テーブルの行を順番に見ていきます。この**走査した行数** とは、クエリを実行する際に、どれだけの行を見たかということです。  
-`Rows examine`が多いということは、データーベース君がたくさんの行を見ているということです。たくさんの行を見るということは、それだけ時間がかかります。  
+データベース君は、求められた条件にマッチする値を返すために、テーブルの行を見ていきます。この**走査した行数**とは、クエリを実行する際に、どれだけの行を見たかということです。  
+`Rows examine`が多いということは、データベース君がたくさんの行を見ているということです。たくさんの行を見るということは、それだけ時間がかかります。  
 
-対して`Rows sent`は、クエリに対してレスポンスとして返した実際の行数です。つまり、`Rows examine`が`Rows sent`の値に近い程効率よく処理ができているということになります。  
+対して`Rows sent`は、クエリに対してレスポンスとして返した実際の行数です。今回のように行を取得する単純なクエリでは、`Rows examine`が`Rows sent`の値に近いほど効率よく処理できていると考えられます。集計や複数テーブルの結合（JOIN）など、目的によっては返す行数より多くの行を見るのが自然なクエリもあります。  
 今回の例を見てみると、9354万行も走査しているのに、132万行しか返していないことが分かります。探索の効率がかなり悪いですね。  
 
-データーベースには、この`Rows examine`を極力少なくするために、**Index**というテーブルへの処理を高速化するためのデータ構造が用意されています。これを活用することで改善できそうです。  
+データベースには、この`Rows examine`を極力少なくするために、**Index**というテーブルへの処理を高速化するためのデータ構造が用意されています。これを活用することで改善できそうです。  
 
 また、最後らへんの行には、実際に実行されたクエリの例や、クエリに関する情報を集めるのに役立つコマンドが書かれています。`MySQL`の基本的なコマンドも少し書いておきます。
 ```shell
 mysql -u isucon -pisucon
 SHOW databases; # データベース一覧を表示(基本コマンド)
-USE isucondition; # データーベースを選択(基本コマンド)
+USE isucondition; # データベースを選択(基本コマンド)
 SHOW tables; # テーブル一覧を表示(基本コマンド)
 SHOW CREATE TABLE `isu_condition`\G # テーブルの構造を表示
 EXPLAIN SELECT * FROM `isu_condition` WHERE `jia_isu_uuid` = '9bf796ff-623a-4f24-8f67-464870ad60f8' ORDER BY timestamp DESC\G
@@ -461,20 +470,20 @@ ISUCONの一番最初の改善として多いのが、「`Index`を貼る」で�
 ``SELECT * FROM `isu_condition` WHERE `jia_isu_uuid` = '9bf796ff-623a-4f24-8f67-464870ad60f8' ORDER BY timestamp DESC\G``  
 `WHERE`で`jia_isu_uuid`を指定しているので、`jia_isu_uuid`に対して`Index`を貼ることで、`jia_isu_uuid`が一致する行を高速に取得できるようになります。
 
-今回は、毎回ベンチマークが実行されるたびに`webapp/sql/0_Schema.sql`の中のSQL文が実行されるので、ここに`Index`を貼る`SQL文を追加しましょう。(これはアプリケーションのコードを読むとわかります。)  
+今回は、毎回ベンチマークが実行されるたびに`sql/0_Schema.sql`の中のSQL文が実行されるので、ここに`Index`を貼る`SQL文を追加しましょう。(これはアプリケーションのコードを読むとわかります。)  
 ```sql
 ALTER TABLE isu_condition ADD INDEX jia_isu_uuid_index (jia_isu_uuid);
 ```
-上記を`webapp/sql/0_Schema.sql`の末尾に追加しましょう。`webapp/sql/0_Schema.sql`は`Git`管理しているので、自分のPC上のエディタを用いてファイルを編集し、`Git`で`commit`&`push`して、`ISUCON`サーバー側で`pull`することで反映させましょう。  
+上記を`sql/0_Schema.sql`の末尾に追加しましょう。`sql/0_Schema.sql`は`Git`管理しているので、自分のPC上のエディタを用いてファイルを編集し、`Git`で`commit`&`push`して、`ISUCON`サーバー側で`pull`することで反映させましょう。  
 ```shell
-# 自分のPC上で webapp/sql/0_Schema.sql を編集した後、自分のPC上で以下のコマンド
-git add webapp/sql/0_Schema.sql
+# 自分のPC上で sql/0_Schema.sql を編集した後、自分のPC上で以下のコマンド
+git add sql/0_Schema.sql
 git commit -m ":zap: isu_condition の jia_isu_uuid に INDEX を追加"
 git push origin main
 
 # ISUCONサーバー側で
-git pull
-sudo systemctl restart mysql # MySQLのログの出力先を消したため、再起動してログファイルを再生成
+cd ~/webapp
+git pull --ff-only
 ```
 反映できたら、改善できたかどうかを確認するために、そして次のボトルネックを見つけるための計測をするために、ベンチマークを回しましょう！すると...  
 ```
@@ -490,8 +499,7 @@ sudo systemctl restart mysql # MySQLのログの出力先を消したため、�
 
 ```shell
 sudo pt-query-digest /var/log/mysql/mariadb-slow.log > ~/log/$(date +mysql-slow.log-%m-%d-%H-%M -d "+9 hours")
-sudo rm /var/log/mysql/mariadb-slow.log
-sudo systemctl restart mysql
+sudo truncate -s 0 /var/log/mysql/mariadb-slow.log
 cd ~/log && cat $(ls -t mysql-slow.log-* | head -n 1) # 最新のログを表示
 ```
 
@@ -693,7 +701,7 @@ SELECT * FROM `isu_condition` WHERE `jia_isu_uuid` = 'e9acc7bf-883b-42c6-8f2a-6a
 ```
 
 おや？先ほどと同じクエリがまだ1位のようです。情報を見ていきましょう。  
-9354万行も走査していたのが、747万行の査定に減っています。`Rows examine`が減っているので、`Index`が効いていることが分かります。  
+9354万行も走査していたのが、747万行の走査に減っています。`Rows examine`が減っているので、`Index`が効いていることが分かります。  
 実際、先ほどは1回のクエリ当たり平均 34 msだったのが、今回は 5 msになっています。7倍の高速化に成功していますね！  
 しかし、まだボトルネックとなっているので、改善したいですね。先ほどと同じように解析していきます。  
 
@@ -713,22 +721,22 @@ possible_keys: jia_isu_uuid_index
 1 row in set (0.000 sec)
 ```
 `key`の行には、`jia_isu_uuid_index`があり、先ほど追加した`Index`が使われていることが分かります。今回注目したいのは`Using filesort`です。  
-`Using filesort`は、`ORDER BY`句で指定されたカラムに対して、ソートを行うために、ファイルソートを行っていることを示しています。  
-ファイルソートは、`MySQL`の内部でソートを行うために、ディスクに一時ファイルを作成して、そのファイルをソートする処理を行っていることを示しています。  
-つまり、ディスクI/Oが発生するため、遅い処理になります。`ORDER BY`句で指定されたカラムに対しても`Index`を貼ることで、`Using filesort`を回避できそうです。  
+`Using filesort`は、Indexの順番をそのまま使うのではなく、`MySQL`が追加のソート処理を行っていることを示しています。  
+名前に`file`とありますが、必ずディスクに一時ファイルを作るという意味ではなく、データ量や設定によってはメモリ内で終わります。`Using filesort`が出ただけで遅いと決めつけず、実行時間や走査行数と一緒に見ましょう。今回は`ORDER BY`句で指定されたカラムにも`Index`を貼ることで、追加のソートを回避できそうです。  
 ここで、複合インデックスというものを使うと、`jia_isu_uuid`と`timestamp`の両方に対して`Index`を貼ることができ、`WHERE`句と`ORDER BY`句の両方で高速化できます。  
-複合インデックスを貼るためには、以下の`SQL`を`webapp/sql/0_Schema.sql`に追加しましょう。
+複合インデックスを貼るためには、以下の`SQL`を`sql/0_Schema.sql`に追加しましょう。
 ```sql
 ALTER TABLE isu_condition ADD INDEX jia_isu_uuid_timestamp_index (jia_isu_uuid, timestamp);
 ```
 ```shell
-# 自分のPC上で webapp/sql/0_Schema.sql を編集した後、自分のPC上で以下のコマンド
-git add webapp/sql/0_Schema.sql
+# 自分のPC上で sql/0_Schema.sql を編集した後、自分のPC上で以下のコマンド
+git add sql/0_Schema.sql
 git commit -m ":zap: isu_condition の jia_isu_uuid と timestamp に 複合INDEX を追加"
 git push origin main
 
 # ISUCONサーバー側で
-git pull
+cd ~/webapp
+git pull --ff-only
 
 # ベンチマーク実行
 18:50:20.618884 score: 20824(20826 - 2) : pass
@@ -739,8 +747,7 @@ git pull
 
 ```shell
 sudo pt-query-digest /var/log/mysql/mariadb-slow.log > ~/log/$(date +mysql-slow.log-%m-%d-%H-%M -d "+9 hours")
-sudo rm /var/log/mysql/mariadb-slow.log
-sudo systemctl restart mysql
+sudo truncate -s 0 /var/log/mysql/mariadb-slow.log
 cd ~/log && cat $(ls -t mysql-slow.log-* | head -n 1)
 ```
 ```
@@ -861,15 +868,13 @@ Extraに`Using filesort`がなくなりました。`ORDER BY`句で指定され�
 以下補足...
 
 `ADMIN PREPARE`というクエリが、`12.3725`秒かかっているのが分かります。  
-これは何かというと、クエリを実行する際に、クエリを解析して、実行計画を立てる処理です。これによってSQLインジェクションを防げます。  
+これは、GoのMySQLドライバーがクエリを実行するために、プリペアドステートメントを準備している処理です。  
 しかし、`Calls`を見ると、`176569`ととんでもない数が呼び出されていることが分かります。  
-これは各クエリの実行時に毎回クエリを解析して、実行計画を立てていることを意味しています。  
-正しい使い方をすれば、毎回のクエリでは呼ばずに最初の一回だけ実行すれば良いのですが、初期の実装では毎回実行するという実装のようです。
-:::tip ADMIN PREPARE を無効化する
-これは以下の様に`&interpolateParams=true`というパラメータを追加することで、`ADMIN PREPARE`を行わないようにできます。  
-これはアプリケーション側で、文字列を結合して`MySQL`サーバーに送るということをするパラメーターです。  
-毎回クエリの解析を行わないようにする分多少の改善は見込めますが、基本的には`MySQL`側でやっていたことをアプリケーション側でやるだけなので、ちょっとした改善程度になります。  
-ちなみに、実際に開発するときは、これによって`SQLインジェクション`の脆弱性が生まれるので、やらないようにしましょう。
+初期実装ではクエリを実行するたびに、準備・実行・終了のやり取りが発生しているようです。
+:::tip ADMIN PREPARE の通信を減らす
+Goの`go-sql-driver/mysql`では、接続文字列に`&interpolateParams=true`を追加すると、プレースホルダーへ安全に値を埋め込んだクエリを1回の通信で送れるため、準備・実行・終了の往復を減らせます。  
+自分で文字列を連結する方法とは違い、プレースホルダーを使い続ける限り、設定しただけでSQLインジェクションが発生するわけではありません。ただし、利用できない文字コードなどの制約もあるので、実際の開発で使うときはドライバーの公式説明を確認してください。  
+改善幅はアプリケーションやクエリ数によるので、設定後もベンチマークで確かめましょう。
 https://github.com/pikachu0310/isucon-workshop-2023/commit/953cfb75069903f9b4e5882337c317eb249bd7cd  
 参考:  
 [MySQL :: MySQL 8.0 リファレンスマニュアル :: 13.5 プリペアドステートメント](https://dev.mysql.com/doc/refman/8.0/ja/sql-prepared-statements.html)  
@@ -877,5 +882,5 @@ https://github.com/pikachu0310/isucon-workshop-2023/commit/953cfb75069903f9b4e58
 :::
 
 ## 計測すると...？
-ベンチマークの実行中に`htop`を見てみると、データーベースよりもアプリケーションの方が圧倒的にボトルネックになっていそうです。なので、データーベースの改善は一旦終わりにして、アプリケーションの改善に移りましょう。  
+ベンチマークの実行中に`htop`を見てみると、データベースよりもアプリケーションの方が圧倒的にボトルネックになっていそうです。なので、データベースの改善は一旦終わりにして、アプリケーションの改善に移りましょう。  
 アプリケーションの改善に移るために、次のアクセスログの章でアクセスログを解析してみましょう！

@@ -10,7 +10,7 @@ ssh isucon@パブリックIPアドレス
 上記のコマンドでサーバーに接続できます。  
 例えば、サーバー情報に`パブリックIPアドレス: 203.0.113.0`と書いてあったら、
 ```shell
-ssh isucon@203.0.113.0
+ssh isucon@203.0.113.10
 ```
 と入力することでサーバーに接続できます。`isucon` の部分はユーザー名です。ISUCON のときは `isucon` ユーザーが用意されていることが多いです。当日はマニュアルを読んで確認しましょう。
 ![](2-img/img_2.png)
@@ -18,16 +18,21 @@ ssh isucon@203.0.113.0
 ![](2-img/img_3.png)
 サーバーから抜けるには、`exit`コマンドを使います。
 
+:::info スクリーンショットと表示が違っても大丈夫
+画像は以前の環境で撮影したものです。現在のPISCONでは公開鍵認証を使うため、パスワード入力画面など一部の表示が異なることがあります。
+:::
+
 :::tip SSH での公開鍵認証(ちょっと発展)
 SSH を行う際に、今回はパスワードではなく公開鍵認証を用いました。公開鍵認証とは、公開鍵と秘密鍵の 2 種類の鍵を用いて行う認証のことです。
 サーバー側に公開鍵を配置し、手元にある秘密鍵を使って接続します。それでは、公開鍵はサーバーのどこに配置されているのでしょうか。
 
 サーバーは`.ssh/authorized_keys`にある公開鍵に対応する秘密鍵を持っているユーザーに、接続を許可します。一般的に、サーバーに接続をする際は、ほとんどがこの公開鍵認証です。  
-ここでは、例として@pikachuの公開鍵`ssh-ed25519 AAAAC(省略)K+poi`を追加してみます。自分で実行するときは、自分の公開鍵に置き換えてください。  
+ここでは公開鍵を手動で追加する例を見てみます。自分で実行するときは、必ず自分の**公開鍵**に置き換えてください。  
 以下のコマンドはサーバーで実行してください。
 ```shell
-cd ~ && mkdir ~/.ssh && chmod 744 ~/.ssh
-echo "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIO3aFsxQ60hI/ZFy5vJ+N6C0ONFBkfoQXz2PuTMK+poi" >> .ssh/authorized_keys
+install -d -m 700 ~/.ssh
+echo "ssh-ed25519 AAAA...ここに自分の公開鍵" >> ~/.ssh/authorized_keys
+chmod 600 ~/.ssh/authorized_keys
 ```
 これで、`ssh isucon@{パブリックIPアドレス}`でパスワードを入力せずに接続できるようになりました。
 PISCON ではポータルがインスタンスを起動するときに自動的に公開鍵を GitHub から取得して`~/.ssh/authorized_keys`に配置しています。本物の ISUCON でも事前に GitHub ID を共有しておき、自動で鍵が登録されていることが多いですが、自分でやる必要がある場合にも慌てずできるように、この仕組みを知っておきましょう。
@@ -42,15 +47,17 @@ Host isucon1
   IdentityFile ~/.ssh/id_ed25519 # ここに秘密鍵のパスを書く
   User isucon # ここにユーザーネームを書く
 ```
+最後に`chmod 600 ~/.ssh/config`を実行し、設定ファイルを自分だけが読み書きできる状態にしておきましょう。
 これで、`ssh isucon1`ですぐに接続できるようになりました！
 :::details パっとファイルにテキストとして追加するコマンド
 ```shell
-cat >> ~/.ssh/config <<EOL
+cat >> ~/.ssh/config <<'EOL'
 
 Host isucon1
   HostName {パブリックIPアドレス}
   IdentityFile ~/.ssh/id_ed25519
   User isucon
 EOL
+chmod 600 ~/.ssh/config
 ```
 :::
