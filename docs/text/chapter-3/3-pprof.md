@@ -3,7 +3,13 @@
 ## pprofとは
 
 [pprof](https://pkg.go.dev/net/http/pprof) は、Go言語用の計測データ解析・視覚化ツールです。
-アプリケーションのどの行でどれくらい処理に時間が掛かっているかを計測・可視化できます。
+アプリケーションのどの関数や行でCPUを使っているかを計測・可視化できます。
+
+ここで取る「CPUプロファイル」は、短い間隔でアプリケーションの様子を何度も記録し、どの処理がCPUを使っていたかを集計したものです。横幅が大きい処理ほど、計測中に多く観測されたと考えます。まずはこのくらいの理解で大丈夫です！
+
+:::info pprofで見えるもの
+この章で見るCPUプロファイルは、CPUを使っている処理を探すのが得意です。一方、データベースやネットワークの応答を待っている時間は見えにくいので、スロークエリログやアクセスログと組み合わせて使います。
+:::
 
 ## 導入方法
 
@@ -13,7 +19,7 @@
 
 バージョン管理のため、`git clone` で手元に持ってきたソースコードを書き換えて導入します。
 
-計測対象のソースコード `main.go` の先頭に、`import _ "net/http/pprof"` と書き加えます。
+計測対象のソースコード `go/main.go` の先頭に、`import _ "net/http/pprof"` と書き加えます。
 
 ```go
 package main
@@ -37,7 +43,7 @@ func main() {
 これでGitHub上に自分の変更が反映されます。
 
 ```shell
-git add .
+git add go/main.go
 git commit -m "計測のためpprofの設定を追加"
 git push
 ```
@@ -50,15 +56,15 @@ git push
 まず、サーバー上のGitリポジトリのルートで、`git pull` を行い、ソースコードの変更をサーバー上のファイルに反映させます。
 
 ```shell
-cd ~/
-git pull
+cd ~/webapp
+git pull --ff-only
 ```
 
 次に、アプリケーションのビルドを行います。
 
 ```shell
 cd ~/webapp/go
-go build -o isucondition main.go
+go build -o isucondition .
 ```
 
 最後に、アプリケーションを再起動して、変更を反映させましょう。
@@ -80,7 +86,7 @@ pprofでアプリケーションを計測します。
 `htop` でCPU使用率を監視し、一番負荷がかかるタイミングを見極めて、計測を行いましょう。
 
 ```shell
-go tool pprof http://localhost:6060/debug/pprof/profile?seconds=60
+go tool pprof http://localhost:6060/debug/pprof/profile?seconds=30
 ```
 
 計測が終わると、`Saved profile in /home/isucon/pprof/pprof.isucondition.samples.cpu.001.pb.gz` のような出力が出ます。
@@ -150,5 +156,8 @@ pprof-check:
 Flame Graph を見ると、main.getTrend が一番横に大きく、CPU時間を使っていることがわかります。  
 また、main.getIsuCondition や main.postIsuCondition もそれなりにCPU時間を使っていることがわかります。  
 これで、今現在は main.getTrend がボトルネックになっていそうだということが分かり、他にも改善の余地があることがわかりました！  
+
+横幅が大きいことは「調べる有力候補」だという意味で、そこを直せば必ず速くなるとは限りません。関数自身が使った時間を見る`flat`と、呼び出し先も含めた時間を見る`cum`、そして先ほどのログも合わせて、次に読むコードを決めましょう。
+
 ここまでで、計測に必要なツールの使い方が分かりました！  
 次の章では、実際に 計測、ボトルネックの発見、改善 を行いましょう！

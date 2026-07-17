@@ -1,11 +1,14 @@
 # アクセスログ (alp)
 
 アクセスログを解析することで、どのリクエストがボトルネックなのかが分かります。
+
+この章のゴールは、`alp`の表から「まず、どのURLの処理を調べるか」を決めることです。表のすべての列を覚える必要はありません。最初は`SUM`、`COUNT`、`AVG`あたりを見られれば十分です！
+
 ## nginx について
 nginxはWebサーバーアプリケーションで、リバースプロキシやロードバランサ、HTTPキャッシュなどの様々な機能を持っています。  
 ISUCONでは、サーバーに来たリクエストをメインのアプリケーションに転送するリバースプロキシとして初期状態から稼働していることが多いです。
 
-現在の状態では、`:80`に来たリクエストを`:8000`で稼働している`isucondition.go.service`に転送する設定がされています。 // TODO
+現在の状態では、`:80`に来たリクエストを`127.0.0.1:3000`で稼働している`isucondition.go.service`に転送する設定がされています。
 ## nginx のアクセスログについて
 nginx は、アクセスログを出力します。  
 アクセスログとは、サーバーに来たリクエストの情報を記録したログのことです。  
@@ -16,6 +19,7 @@ nginx は、アクセスログを出力します。
 URI ごとの処理時間の合計や平均、何回リクエストが来たかなどを見やすく集計してくれます。  
 以下のコマンドを実行して、`alp`をインストールします。
 ```shell
+mkdir -p ~/tools
 cd ~/tools
 wget https://github.com/tkuchiki/alp/releases/download/v1.0.21/alp_linux_amd64.tar.gz
 tar zxvf alp_linux_amd64.tar.gz
@@ -25,41 +29,48 @@ sudo install alp /usr/local/bin
 ## nginx のアクセスログの形式を変更する
 nginx のアクセスログの形式を変更します。  
 `/etc/nginx/nginx.conf`を開き、nginx の設定ファイルを書き換えます。   
-`sudo nano /etc/nginx/nginx.conf`で、以下の様に23行目`access_log`の所を消し、`log_format`と`access_log`を追加しましょう。
-```:line-numbers=20
+この環境では23行目付近に`access_log`がありますが、行番号は環境によって変わります。設定名を目印に探してください。まずは元に戻せるよう、設定ファイルをコピーしておきます。
+```shell
+sudo cp /etc/nginx/nginx.conf /etc/nginx/nginx.conf.bak
+```
+`sudo nano /etc/nginx/nginx.conf`で、以下の様に`access_log`の所を消し、`log_format`と`access_log`を追加しましょう。
+
+変更前:
+```nginx:line-numbers=20
     include       /etc/nginx/mime.types;
     default_type  application/octet-stream;
 
-    log_format  main  '$remote_addr - $remote_user [$time_local] "$request" '  // [!code --]
-                      '$status $body_bytes_sent "$http_referer" '  // [!code --]
-                      '"$http_user_agent" "$http_x_forwarded_for"';  // [!code --]
+    log_format  main  '$remote_addr - $remote_user [$time_local] "$request" '
+                      '$status $body_bytes_sent "$http_referer" '
+                      '"$http_user_agent" "$http_x_forwarded_for"';
 
-    access_log  /var/log/nginx/access.log  main;  // [!code --]
+    access_log  /var/log/nginx/access.log  main;
 
     sendfile        on;
     #tcp_nopush     on;
 ```
-```:line-numbers=20
+変更後:
+```nginx:line-numbers=20
     include       /etc/nginx/mime.types;
     default_type  application/octet-stream;
     
-    log_format ltsv "time:$time_local"  // [!code ++]
-                    "\thost:$remote_addr"  // [!code ++]
-                    "\tforwardedfor:$http_x_forwarded_for"  // [!code ++]
-                    "\treq:$request" // [!code ++]
-                    "\tstatus:$status" // [!code ++]
-                    "\tmethod:$request_method" // [!code ++]
-                    "\turi:$request_uri" // [!code ++]
-                    "\tsize:$body_bytes_sent" // [!code ++]
-                    "\treferer:$http_referer" // [!code ++]
-                    "\tua:$http_user_agent" // [!code ++]
-                    "\treqtime:$request_time" // [!code ++]
-                    "\tcache:$upstream_http_x_cache" // [!code ++]
-                    "\truntime:$upstream_http_x_runtime" // [!code ++]
-                    "\tapptime:$upstream_response_time" // [!code ++]
-                    "\tvhost:$host"; // [!code ++]
+    log_format ltsv "time:$time_local"
+                    "\thost:$remote_addr"
+                    "\tforwardedfor:$http_x_forwarded_for"
+                    "\treq:$request"
+                    "\tstatus:$status"
+                    "\tmethod:$request_method"
+                    "\turi:$request_uri"
+                    "\tsize:$body_bytes_sent"
+                    "\treferer:$http_referer"
+                    "\tua:$http_user_agent"
+                    "\treqtime:$request_time"
+                    "\tcache:$upstream_http_x_cache"
+                    "\truntime:$upstream_http_x_runtime"
+                    "\tapptime:$upstream_response_time"
+                    "\tvhost:$host";
     
-    access_log /var/log/nginx/access.log ltsv; // [!code ++]
+    access_log /var/log/nginx/access.log ltsv;
     
     sendfile        on;
     #tcp_nopush     on;
@@ -72,10 +83,9 @@ sudo systemctl reload nginx
 これで準備完了です！
 
 ## アクセスログを計測する
-計測する前に、既にあるアクセスログを削除して、再起動しファイルを生成しましょう。
+計測する前に、既にあるアクセスログを空にしましょう。
 ```shell
-sudo rm /var/log/nginx/access.log
-sudo systemctl reload nginx
+sudo truncate -s 0 /var/log/nginx/access.log
 ```
 その後、ベンチマークを実行しましょう。終わったら、以下のコマンドでアクセスログを解析しましょう。
 ```shell
@@ -137,6 +147,8 @@ isucon@ip-192-168-0-11:/var/log/nginx$ sudo cat /var/log/nginx/access.log | alp 
 :::tip 結局どこ見ればよいの？
 1番重要な情報は`SUM`(合計処理時間)です。なので`SUM`でソートしていて、上位にあるリクエストがボトルネックです。  
 `COUNT`も重要で、`COUNT`はリクエストが来た回数です。多ければそのリクエストが多く来ていることを表しています。
+
+ただし、`SUM`が大きい理由は「1回が遅い」場合と「1回は速いが回数が多い」場合があります。平均時間の`AVG`、95%のリクエストがその時間以内に終わったことを表す`P95`、回数の`COUNT`、HTTPステータスも一緒に見ると、次に調べる理由が分かりやすくなります。表の上位を機械的に直すのではなく、アプリケーションの正しい動作を壊さないことも大切です。
 :::
 ## アクセスログの解析結果からボトルネックを特定する
 解析結果の`SUM`の部分を見てみると、`/api/condition/[a-f0-9\-]+`が`582.266`と、かなり処理に時間がかかっていることが分かりました。これがボトルネックです！  
@@ -147,8 +159,7 @@ nginx は、アクセスログを`/var/log/nginx/access.log`に出力します�
 ベンチマークを実行する前に以下のコマンドを実行するようにしましょう。
 ```shell
 sudo cat /var/log/nginx/access.log | alp ltsv -m"/api/isu/[a-f0-9\-]+","/api/isu/[a-f0-9\-]+/icon","/api/condition/[a-f0-9\-]+","/isu/[a-f0-9\-]+","/isu/[a-f0-9\-]+/graph","/isu/[a-f0-9\-]+/condition","/assets.*" --sort sum -r > ~/log/$(date +access.log-%m-%d-%H-%M -d "+9 hours")
-sudo rm /var/log/nginx/access.log
-sudo systemctl restart nginx
+sudo truncate -s 0 /var/log/nginx/access.log
 ```
 
 なお、最新のログは以下のコマンドで見ます。  
@@ -157,7 +168,7 @@ cd ~/log && cat $(ls -t access.log-* | head -n 1)
 ```
 
 ## ローカルで`/api/condition/[a-f0-9\-]+`の部分を見てみる
-`~/webapp/go/main.go`をローカルのエディタで開いてください。  
+ローカルにクローンしたリポジトリの`go/main.go`をエディタで開いてください。  
 `/api/condition`で検索すると、1160行目に関数が見つかります。
 ```go
 // POST /api/condition/:jia_isu_uuid

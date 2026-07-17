@@ -9,13 +9,13 @@ import fs from 'fs'
 import path from 'path'
 
 const ogDescription = 'ISUCON workshop for beginners in traP'
-const ogImage = '/assets/image/logo.png'
+const ogImage = 'https://isucon-workshop.trap.show/assets/image/logo.png'
 const ogTitle = 'ISUCON初心者向け講習会'
-const ogUrl = 'https://vitepress-lecture-template.trap.show/'
+const ogUrl = 'https://isucon-workshop.trap.show/'
 
 // https://vitepress.dev/reference/site-config
 export default defineConfig({
-  lang: 'jp',
+  lang: 'ja',
   title: ogTitle,
   description: ogDescription,
   head: [
@@ -43,10 +43,10 @@ export default defineConfig({
     // https://vitepress.dev/reference/default-theme-config
     nav: [
       { text: 'Home', link: '/' },
-      { text: 'Examples', link: '/text/Examples/01-image' },
+      { text: '講習会について', link: '/text/chapter-0/' },
     ], //画面右上の案内表示
     socialLinks: [
-      { icon: 'github', link: 'https://github.com/vuejs/vitepress' }, //githubへのリンク表示ができます
+      { icon: 'github', link: 'https://github.com/pikachu0310/traP-isucon-workshop' }, //githubへのリンク表示ができます
     ],
     sidebar: generateSidebar('text', 'docs', 'chapter'),
     search: {
@@ -97,17 +97,17 @@ function generateSidebar(
             })
           } else if (file == 'chapter-1') {
             priorityItems.push({
-              text: '座学編-ISUCONの基礎知識',
+              text: '座学編 - ISUCONの基礎知識',
               items: subDirItems,
             })
           } else if (file == 'chapter-2') {
             priorityItems.push({
-              text: '実習編-PISCONで実践してみる',
+              text: '実習編 - PISCONで実践してみる',
               items: subDirItems,
             })
           } else if (file == 'chapter-3') {
             priorityItems.push({
-              text: '実習編-本格的に計測,改善する',
+              text: '実習編 - 本格的に計測、改善する',
               items: subDirItems,
             })
           } else if (file == 'chapter-4') {

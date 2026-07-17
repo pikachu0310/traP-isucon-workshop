@@ -1,31 +1,39 @@
 # 最速で環境構築をする
 以下、ISUCON9予選問題 前提です。(まだ2024年度のISUCON11に書き換えてないです！)  
+
+:::danger このページは過去の問題用のメモです
+サーバー構成、設定ファイルの場所、ポート番号、サービス名が現在の講習会とは異なります。現在の環境にそのままコピペせず、詳しい手順は第2章・第3章を使ってください。このページは「慣れたあとに自分用の手順書を作ると、これくらい短くできる」という歴史的な参考資料として残しています。
+:::
+
 コピペするときは以下の値を自分のに置き換えてください。置換でいけます。
 ```
-グローバルIP: `18.183.138.50`
-ローカル公開鍵: `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIO3aFsxQ60hI/ZFy5vJ+N6C0ONFBkfoQXz2PuTMK+poi`
-gitメアド: "pikachu13711@gmail.com"
-gitユーザーネーム: "pikachu0310"
-gitリポジトリ名: "isucon-workshop-2023summer"
+グローバルIP: `203.0.113.10`
+ローカル公開鍵: `YOUR_PUBLIC_KEY`
+gitメアド: "YOUR_EMAIL"
+gitユーザーネーム: "YOUR_NAME"
+gitリポジトリ名: "YOUR_REPOSITORY"
 ```
 `https://piscon.trap.jp/team`でインスタンスを立てる。  
 :::details サーバーの接続設定
 ローカルPC上で以下のコマンドを実行。
 ```shell
-cat >> ~/.ssh/config <<EOL
+cat >> ~/.ssh/config <<'EOL'
 
 Host isucon9-1
-  HostName 18.183.138.50
+  HostName 203.0.113.10
   IdentityFile ~/.ssh/id_ed25519
   User isucon
 EOL
 cat ~/.ssh/id_ed25519.pub
-ssh isucon@18.183.138.50
+chmod 600 ~/.ssh/config
+ssh isucon@203.0.113.10
 ```
 サーバー上で以下のコマンドを実行。
 ```shell
-cd ~ && mkdir .ssh && chmod 744 ~/.ssh/
-echo "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIO3aFsxQ60hI/ZFy5vJ+N6C0ONFBkfoQXz2PuTMK+poi" >> .ssh/authorized_keys
+mkdir -p ~/.ssh && chmod 700 ~/.ssh
+echo "YOUR_PUBLIC_KEY" >> ~/.ssh/authorized_keys
+chmod 600 ~/.ssh/authorized_keys
+```
 :::
 :::details ベンチマークが動くようにする設定
 ```shell
@@ -50,16 +58,17 @@ sudo systemctl reload nginx
 :::details githubの設定
 ```shell
 cd ~/.ssh
-ssh-keygen -t ed25519
-cat >> ~/.ssh/config <<EOL
+ssh-keygen -t ed25519 -f ~/.ssh/github_deploy_key
+cat >> ~/.ssh/config <<'EOL'
 Host github.com
   HostName github.com
-  IdentityFile ~/.ssh/id_ed25519
+  IdentityFile ~/.ssh/github_deploy_key
   User git
+  IdentitiesOnly yes
 EOL
-chmod 644 config
-sudo chown isucon config
-cat id_ed25519.pub
+chmod 600 config github_deploy_key
+chmod 644 github_deploy_key.pub
+cat github_deploy_key.pub
 ```
 https://github.com/new でレポジトリ作ってデプロイキー登録。
 ```shell
@@ -67,13 +76,13 @@ ssh -T git@github.com
 cd ~/isucari
 echo "isucari" >> webapp/go/.gitignore
 echo "initial.sql" >> webapp/sql/.gitignore
-git config --global user.email "pikachu13711@gmail.com"
-git config --global user.name "pikachu0310"
 git init
+git config user.email "YOUR_EMAIL"
+git config user.name "YOUR_NAME"
 git add webapp/README.md webapp/go webapp/sql webapp/docs
 git commit -m ":tada: Initial commit"
 git branch -M main
-git remote add origin git@github.com:pikachu0310/isucon-workshop-2023.git
+git remote add origin git@github.com:YOUR_ACCOUNT/YOUR_REPOSITORY.git
 git push -u origin main
 ```
 :::
@@ -86,12 +95,12 @@ long_query_time = 0
 EOL
 '
 sudo systemctl restart mysql
-mkdir ~/tools
+mkdir -p ~/tools
 cd ~/tools
 wget https://github.com/percona/percona-toolkit/archive/refs/tags/v3.5.5.tar.gz
 tar zxvf v3.5.5.tar.gz
 sudo install ./percona-toolkit-3.5.5/bin/pt-query-digest /usr/local/bin
-mkdir ~/isucari/log
+mkdir -p ~/isucari/log
 ```
 :::
 :::details アクセスログ:alpの導入
@@ -165,15 +174,15 @@ package main
 
 import (
 	_ "net/http/pprof" // [!code ++]
-	_ "github.com/felixge/fgprof" // [!code ++]
+	"github.com/felixge/fgprof" // [!code ++]
 )
 ```
 次に、`main.go` の `main()` 関数の先頭に、次の3行を書き加えます。
 ```go
 func main() {
-    // http.DefaultServeMux.Handle("/debug/fgprof/profile", fgprof.Handler()) // [!code ++]
+	http.DefaultServeMux.Handle("/debug/fgprof", fgprof.Handler()) // [!code ++]
 	go func() { // [!code ++]
-		log.Println(http.ListenAndServe(":6060", nil)) // [!code ++]
+		log.Println(http.ListenAndServe("localhost:6060", nil)) // [!code ++]
 	}() // [!code ++]
 
 	// 後略
@@ -184,11 +193,12 @@ func main() {
 ```go
 package main
 
-import _ "github.com/felixge/fgprof" // [!code ++]
+import "github.com/felixge/fgprof" // [!code ++]
 ```
 次に、`main.go` の `main()` 関数の先頭に、次の3行を書き加えます。
 ```go
 func main() {
+	http.DefaultServeMux.Handle("/debug/fgprof", fgprof.Handler()) // [!code ++]
 	go func() { // [!code ++]
 		log.Println(http.ListenAndServe("localhost:6060", nil)) // [!code ++]
 	}() // [!code ++]
@@ -199,10 +209,10 @@ func main() {
 :::
 :::details ベンチマークの前や後、ベンチマーク中に回すコマンド
 ```shell
-cd ~/isucari && git pull
+cd ~/isucari && git pull --ff-only
 cd ~/isucari/webapp/go && make isucari && sudo systemctl restart isucari.golang.service
-sudo pt-query-digest /var/log/mysql/mysql-slow.log > ~/isucari/log/$(date +mysql-slow.log-%m-%d-%H-%M -d "+9 hours") && sudo rm /var/log/mysql/mysql-slow.log && sudo systemctl restart mysql
-sudo cat /var/log/nginx/access.log | alp ltsv -m "/users/\d+.json","/items/\d+.json","/new_items/\d+.json","/upload/.+.jpg","/transactions/\d+.png" --sort sum -r > ~/isucari/log/$(date +access.log-%m-%d-%H-%M -d "+9 hours") && sudo rm /var/log/nginx/access.log && sudo nginx -t && sudo systemctl reload nginx
+sudo pt-query-digest /var/log/mysql/mysql-slow.log > ~/isucari/log/$(date +mysql-slow.log-%m-%d-%H-%M -d "+9 hours") && sudo truncate -s 0 /var/log/mysql/mysql-slow.log
+sudo cat /var/log/nginx/access.log | alp ltsv -m "/users/\d+.json","/items/\d+.json","/new_items/\d+.json","/upload/.+.jpg","/transactions/\d+.png" --sort sum -r > ~/isucari/log/$(date +access.log-%m-%d-%H-%M -d "+9 hours") && sudo truncate -s 0 /var/log/nginx/access.log
 ```
 ```shell
 go tool pprof http://localhost:6060/debug/pprof/profile?seconds=60
