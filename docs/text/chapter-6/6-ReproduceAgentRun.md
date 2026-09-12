@@ -18,9 +18,13 @@
 2. 3台をrebootしても自動復帰する
 3. initialize後の公式benchmarkが`pass / deduction 0`になる
 
-同じコードでも、同じスコアが出るとは限りません。再構築できたかどうかは、再起動後にベンチマークが`pass / deduction 0`になるところで判断します。
+この三つは、実験環境と負荷走行を再現するための確認です。
+競技へ提出できるかを判断するには、再起動後にも直前の負荷走行で保存したデータを取得できることが必要です。
+今回の実装では[履歴の永続化が欠けている](/text/chapter-6/2-MemoryArchitecture#今回の設計)ため、再現できても競技要件を満たしたことにはなりません。
 
-実際、削除前に外部ベンチマーク一式を公式commitと公開AMIから作り直した確認では、`466,318 / pass / deduction 0`でした。最高`3,072,854`点と同じコードでも、ネットワークのtimeoutが`1,446`まで増えれば数字は大きく変わります。それでも完走して正しさを確認できたため、測定系の再構築は成功と判断しました。
+実際、削除前に外部ベンチマーク一式を公式commitと公開AMIから作り直した確認では、`466,318 / pass / deduction 0`でした。
+最高`3,072,854`点と同じコードでも、この回はtimeoutが`1,446`まで増え、スコアも変わっています。
+公式ベンチが完走したことから測定系の再構築は成功と判断しましたが、永続化の要件を確認した結果ではありません。
 
 許可された3台はすべて使用中だったため、新しく建てた4台目へdeployするテストまでは行っていません。scriptのsyntax、配布対象、Go test、外部ベンチマークの再構築は確認済みです。まっさらなAMIから最後まで試すなら、削除前にworkerを1台入れ替える必要があります。
 
@@ -179,7 +183,9 @@ subagent:
 - 30分ごとにscore推移と現在の上限を振り返り、次の30分の仮説を一つ選ぶ
 - 終了60分前から、根拠の弱い大規模変更を始めない
 - 終了30分前に改善を止め、fresh deploy相当の確認へ移る
-- 全serverをrebootし、service、port、内部通信、initializeを確認する
+- 負荷走行で保存した履歴とグラフを控え、全serverをrebootする
+- service、port、内部通信を確認し、initialize前に同じデータを取得して比較する
+- データ保持を確認してからinitializeを実行する
 - 最終benchmarkを実行し、pass / deduction 0を確認する
 - READMEだけでclone、deploy、benchmarkを再現できるか確認する
 
@@ -187,6 +193,7 @@ subagent:
 - 有効な最高scoreと同条件の再現runが記録されている
 - test、build、設定syntax checkが通る
 - reboot後の最終benchmarkがpass / deduction 0である
+- 負荷走行で保存したデータを、reboot後かつinitialize前にも取得できる
 - 必要なsource、設定、deploy script、score履歴、判断材料がGitにある
 - 最終構成、残ったrisk、不採用案、次に試す案が短くまとめられている
 
@@ -225,7 +232,8 @@ main Agentだけが3台へ変更を反映し、subagentはread-onlyで検証し�
 ```text
 残り60分です。新しい高速化より提出可能性を優先してください。
 未commit差分、設定file、秘密情報、起動時依存を監査し、30分後には改善を止めます。
-3台reboot、readiness、initialize、最終benchmark、Git pushまでの順番と所要時間を出し、
+再起動前のデータ取得、3台reboot、readiness、initialize前のデータ保持確認、
+initialize、最終benchmark、Git pushまでの順番と所要時間を出し、
 そのまま実行してください。
 ```
 
