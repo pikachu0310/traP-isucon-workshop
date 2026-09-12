@@ -43,7 +43,7 @@ export default defineConfig({
     // https://vitepress.dev/reference/default-theme-config
     nav: [
       { text: "Home", link: "/" },
-      { text: "Examples", link: "/text/Examples/01-image" },
+      { text: "AIで自走する", link: "/text/chapter-5/0-AIAgentRoute" },
     ], //画面右上の案内表示
     socialLinks: [
       { icon: "github", link: "https://github.com/vuejs/vitepress" }, //githubへのリンク表示ができます
