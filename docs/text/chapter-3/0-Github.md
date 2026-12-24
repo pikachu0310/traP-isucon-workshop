@@ -55,9 +55,9 @@ Title は何でも良いです。
 
 サーバー上で以下のコマンドを実行し、接続できるか確認します。
 ```shell
-ssh -T git@github.com 
+ssh -T git@github.com # 初回は「Are you sure ...?」と聞かれるので、yes と入力
 ```
-`Hi pikachu0310/PISCON2024-ISUCON11! You've successfully authenticated, but GitHub does not provide shell access.`と帰ってきたら成功です。
+`Hi （自分のリポジトリ名）! You've successfully authenticated, but GitHub does not provide shell access.`と返ってきたら成功です。
 
 ## 必要な物を GitHub にアップロードする
 ### どれをアップロードするかを決める
@@ -99,7 +99,7 @@ drwxrwxr-x  2 isucon 4.0K Apr 28  2022 sql
 ├── rust      # Rust実装
 └── sql       # データベースのスキーマおよび初期化に必要なSQL
 ```
-主に改善に使うのは`go`と`sql`だと思うので、と`go`と`sql`を GitHub にアップロードします。  
+主に改善に使うのは`go`と`sql`だと思うので、`go`と`sql`を GitHub にアップロードします。  
 
 ### .gitignore に追加する。
 注意点として、でかいファイルがあれば、`.gitignore`に追加しましょう。まずは`go`の中身を確認します。  
@@ -123,12 +123,7 @@ drwxrwxr-x 12 isucon 4.0K Apr 28  2022 ..
 ```
 `isucondition`というファイルがバイナリファイルで`9.4M`と容量がでかいので、`.gitignore`に追加しようと思ったのですが、`.gitignore`ファイルで既に設定されていますね。  
 
-同様に`sql`の中身も確認します。`1_InitData.sql`は大きいですが、今回は`~/webapp/.gitignore`ですでに除外されています。重複して設定する必要はないので、内容を確認するだけにします。  
-```shell
-cd ~/webapp/sql
-ls -la
-cat ../.gitignore
-```
+`sql`の中には`1_InitData.sql`という大きいファイルがありますが、こちらも`~/webapp/.gitignore`で既に設定されているので、大丈夫です。
 
 ### GitHub にアップロードする
 まずは、`~/webapp`をGitリポジトリにして、自分の名前とメールアドレスを設定しましょう。(自分のメアドと名前に置き換えて)
@@ -138,9 +133,7 @@ git init
 git config user.email "YOUR_EMAIL"
 git config user.name "YOUR_NAME"
 ```
-次に、以下のコマンドを実行し、GitHubにアップロードします。`~`全体をGit管理すると、`.ssh`などの秘密情報を誤って追加する危険があるので、必ず`~/webapp`で作業してください。  
-以下のコマンドを順番に実行します。  
-ただし、リモートURLは自分のリポジトリに置き換えてください。
+次に、以下のコマンドを順番に実行して、GitHubにアップロードします。リモートURLは、自分のリポジトリに置き換えてください。
 ```shell
 cd ~/webapp
 git add .gitignore go sql
@@ -150,7 +143,12 @@ git branch -M main
 git remote add origin git@github.com:YOUR_ACCOUNT/YOUR_REPOSITORY.git
 git push -u origin main
 ```
-`git status`には、ビルド済みの大きなバイナリや秘密鍵が含まれていないことを必ず確認してください。
+`git status`の`Changes to be committed`に、`isucondition`や`1_InitData.sql`が入っていなければ大丈夫です。
+
+:::warning `~`（ホームディレクトリ）を Git で管理しない
+`~`には、秘密鍵の入った`.ssh`があります。必ず`~/webapp`で`git init`しましょう。
+:::
+
 これで、GitHub にアップロードできました！自分のレポジトリにアクセスして、確認してみましょう。
 ![](0-img/img-2.png)
 
@@ -166,7 +164,7 @@ git clone 自分のレポジトリURL
 これで、サーバー上のファイルが手元に来ました！  
 これからは、手元でファイルを編集してGitHubにPushし、サーバー上の`~/webapp`でPullすることで、手元のファイルの変更をサーバー上に反映させます。
 試しに`README.md`を作って、GitHubにPushしてみましょう。  
-これからは贅沢にもテキストエディタが使えるので、好きなテキストエディタで`README.md`を書きましょう。例えば以下のように描きます。
+これからは贅沢にもテキストエディタが使えるので、好きなテキストエディタで`README.md`を書きましょう。例えば以下のように書きます。
 ```markdown
 # ISUCON11予選 (PISCON2024)
 ## 問題に関連するリンク

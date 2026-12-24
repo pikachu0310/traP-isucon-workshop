@@ -1,8 +1,7 @@
 # 最速で環境構築をする
-以下、ISUCON9予選問題 前提です。(まだ2024年度のISUCON11に書き換えてないです！)  
-
-:::danger このページは過去の問題用のメモです
-サーバー構成、設定ファイルの場所、ポート番号、サービス名が現在の講習会とは異なります。現在の環境にそのままコピペせず、詳しい手順は第2章・第3章を使ってください。このページは「慣れたあとに自分用の手順書を作ると、これくらい短くできる」という歴史的な参考資料として残しています。
+:::warning ISUCON9 予選用のメモです
+今の講習会（ISUCON11 予選）とは、設定ファイルの場所やサービス名が違うので、そのままコピペしても動きません。
+「慣れたら、自分用の手順書はこれくらい短くできる」という例として見てください。
 :::
 
 コピペするときは以下の値を自分のに置き換えてください。置換でいけます。
@@ -177,25 +176,7 @@ import (
 	"github.com/felixge/fgprof" // [!code ++]
 )
 ```
-次に、`main.go` の `main()` 関数の先頭に、次の3行を書き加えます。
-```go
-func main() {
-	http.DefaultServeMux.Handle("/debug/fgprof", fgprof.Handler()) // [!code ++]
-	go func() { // [!code ++]
-		log.Println(http.ListenAndServe("localhost:6060", nil)) // [!code ++]
-	}() // [!code ++]
-
-	// 後略
-}
-```
-:::
-:::details fgprofの導入
-```go
-package main
-
-import "github.com/felixge/fgprof" // [!code ++]
-```
-次に、`main.go` の `main()` 関数の先頭に、次の3行を書き加えます。
+次に、`main.go` の `main()` 関数の先頭に、次の4行を書き加えます。
 ```go
 func main() {
 	http.DefaultServeMux.Handle("/debug/fgprof", fgprof.Handler()) // [!code ++]

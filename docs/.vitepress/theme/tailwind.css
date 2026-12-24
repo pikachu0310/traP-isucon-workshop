@@ -126,3 +126,8 @@
     --vp-c-mute-dark: #2c2c30;
     --vp-c-mute-darker: var(--background-effect);
 }
+/* AIに渡す依頼文などの文章は、横にスクロールせずに読めるように折り返す */
+.vp-doc div[class~="language-text"] code {
+  white-space: pre-wrap;
+  width: auto;
+}

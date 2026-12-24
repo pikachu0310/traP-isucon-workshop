@@ -1,7 +1,7 @@
 # ベンチマーカーを動かして、計測しよう
 
 ## ベンチマーカーが動くように、設定をする。
-[PISCONドキュメントページ](https://piscon.trap.jp/docs)によると、サーバー内の`/etc/nginx/sites-available/isucondition.conf`ファイルを書き換える必要があります。  
+初期状態の nginx は HTTPS でしか通信を受け付けないので、ベンチマーカーが接続できません。HTTP で受け付けるように、サーバー内の`/etc/nginx/sites-available/isucondition.conf`ファイルを書き換えます。([PISCONドキュメントページ](https://piscon.trap.jp/docs)より)  
 ファイル編集コマンド`nano`や`vim`を使っても良いのですが、あまりここで躓いて欲しくないので、以下のコマンドを用意しました。サーバーに入って、以下のコマンドを実行してください。
 ```shell
 sudo cp /etc/nginx/sites-available/isucondition.conf /etc/nginx/sites-available/isucondition.conf.bak
@@ -26,7 +26,10 @@ sudo nginx -t # 先ほど変更したファイルが、正しく読み込める�
 sudo systemctl reload nginx # Nginxの設定を再読み込み
 ```
 
-また、今回はもう1つ変更しなければならないファイルがあるため、以下のコマンドもサーバー内で実行してください。ただし、`isucondition-1.t.isucon.dev`の数字は、サーバーのN台目の数字に合わせてください！(3台目であれば`isucondition-3.t.isucon.dev`)  
+また、今回はもう1つ変更しなければならないファイルがあるため、以下のコマンドもサーバー内で実行してください。
+:::warning 2台目以降のサーバーを使っている人へ
+`isucondition-1.t.isucon.dev`の数字を、サーバーのN台目の数字に合わせてから実行してください！(3台目であれば`isucondition-3.t.isucon.dev`)
+:::
 ```shell
 cp /home/isucon/env.sh /home/isucon/env.sh.bak
 sudo bash -c 'cat <<EOL > /home/isucon/env.sh 
@@ -84,9 +87,9 @@ ReadCriticalCondition: 187
 ```
 初期状態でのスコアは9372点でした！ようやくISUCONが始まりましたね！
 
-:::tip
-- 点数が1000点で固定されて困ってる人へ
-    - `cat ~/env.sh`の`isucondition-1.t.isucon.dev`の数字を、サーバーN台目のNに合わせてください！
-        - 例: サーバー3台目のインスタンスの場合、`nano ~/env.sh`で`isucondition-3.t.isucon.dev`に書き換える
-    - その後、`sudo systemctl restart isucondition.go.service`を実行して反映させてください。
+:::tip 点数が1000点前後から上がらないとき
+`~/env.sh`の`isucondition-1.t.isucon.dev`の数字が、使っているサーバーの番号と違うかもしれません。`nano ~/env.sh`で直したら、次のコマンドで反映させてください。
+```shell
+sudo systemctl restart isucondition.go.service
+```
 :::

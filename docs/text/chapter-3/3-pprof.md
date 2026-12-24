@@ -5,10 +5,8 @@
 [pprof](https://pkg.go.dev/net/http/pprof) は、Go言語用の計測データ解析・視覚化ツールです。
 アプリケーションのどの関数や行でCPUを使っているかを計測・可視化できます。
 
-ここで取る「CPUプロファイル」は、短い間隔でアプリケーションの様子を何度も記録し、どの処理がCPUを使っていたかを集計したものです。横幅が大きい処理ほど、計測中に多く観測されたと考えます。まずはこのくらいの理解で大丈夫です！
-
-:::info pprofで見えるもの
-この章で見るCPUプロファイルは、CPUを使っている処理を探すのが得意です。一方、データベースやネットワークの応答を待っている時間は見えにくいので、スロークエリログやアクセスログと組み合わせて使います。
+:::info データベースを待っている時間は見えない
+pprofで分かるのは、GoのアプリケーションがCPUを使っている時間です。データベースの応答を待っている時間は、スロークエリログで調べましょう。
 :::
 
 ## 導入方法
@@ -79,11 +77,8 @@ sudo systemctl restart isucondition.go.service
 
 pprofでアプリケーションを計測します。
 
-計測を行うタイミングは、アプリケーションに負荷がかかっているときである方が、有益な情報が得られるでしょう。
-そのため通常は、ベンチマーク中の一番負荷がかかるタイミングで計測を行います。
-
-次のコマンドで30秒間計測を行います。
-`htop` でCPU使用率を監視し、一番負荷がかかるタイミングを見極めて、計測を行いましょう。
+計測は、**ベンチマークで負荷がかかっている間**に行います。
+ベンチマークを開始して、結果に `===> LOAD` と表示されたら、サーバー上で次のコマンドを実行しましょう。30秒間計測します。
 
 ```shell
 go tool pprof http://localhost:6060/debug/pprof/profile?seconds=30
@@ -92,6 +87,8 @@ go tool pprof http://localhost:6060/debug/pprof/profile?seconds=30
 計測が終わると、`Saved profile in /home/isucon/pprof/pprof.isucondition.samples.cpu.001.pb.gz` のような出力が出ます。
 このファイルに、今回の計測結果が記録されています。
 ファイル名を覚えておきましょう。
+
+続けて `(pprof)` と表示されて入力待ちになるので、`exit` と入力して抜けます。
 
 ### 計測結果の可視化
 
@@ -109,17 +106,18 @@ ssh -L 6070:localhost:6070 isucon@パブリックIPアドレス
 可視化に必要なライブラリがあるため、次のコマンドでサーバー上にインストールします。
 ```shell
 sudo apt update
-sudo apt install graphviz
+sudo apt install -y graphviz
 ```
 
 次のコマンドで、サーバー上の `localhost:6070` で可視化Webサーバーを立ち上げましょう。
 `/home/isucon/pprof/pprof.isucondition.samples.cpu.001.pb.gz` の部分を、可視化したい計測結果のファイル名に置き換えてください。
 
 ```shell
-go tool pprof -http=localhost:6070 /home/isucon/pprof/pprof.isucondition.samples.cpu.001.pb.gz
+go tool pprof -no_browser -http=localhost:6070 /home/isucon/pprof/pprof.isucondition.samples.cpu.001.pb.gz
 ```
 
 手元のブラウザで `http://localhost:6070` にアクセスして、「pprof」のページが表示されれば成功です。
+見終わったら、サーバー上で `Ctrl + C` を押して終了します。
 
 :::tip 楽に計測・可視化するために(発展)
 
@@ -158,7 +156,5 @@ Flame Graph を見ると、main.getTrend が一番横に大きく、CPU時間を
 また、main.getIsuCondition や main.postIsuCondition もそれなりにCPU時間を使っていることがわかります。  
 これで、今現在は main.getTrend がボトルネックになっていそうだということが分かり、他にも改善の余地があることがわかりました！  
 
-横幅が大きいことは「調べる有力候補」だという意味で、そこを直せば必ず速くなるとは限りません。関数自身が使った時間を見る`flat`と、呼び出し先も含めた時間を見る`cum`、そして先ほどのログも合わせて、次に読むコードを決めましょう。
-
 ここまでで、計測に必要なツールの使い方が分かりました！  
-次の章では、実際に 計測、ボトルネックの発見、改善 を行いましょう！
+次のページでは、実際に 計測、ボトルネックの発見、改善 を行いましょう！

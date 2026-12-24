@@ -13,6 +13,17 @@ const ogImage = "https://isucon-workshop.trap.show/assets/image/logo.png";
 const ogTitle = "ISUCON初心者向け講習会";
 const ogUrl = "https://isucon-workshop.trap.show/";
 
+// サイドバーに並べる章。この順番が、ページ下の「前のページ」「次のページ」の順番にもなる
+const chapters = [
+  { dir: "chapter-0", text: "はじめに" },
+  { dir: "chapter-1", text: "座学編 - ISUCONの基礎知識" },
+  { dir: "chapter-2", text: "実習編 - PISCONで実践してみる" },
+  { dir: "chapter-3", text: "実習編 - 本格的に計測、改善する" },
+  { dir: "chapter-5", text: "実習編 - AIで自走する" },
+  { dir: "chapter-6", text: "応用編 - AIで1位を狙う" },
+  { dir: "chapter-4", text: "知見や有用なリンクとか" },
+];
+
 // https://vitepress.dev/reference/site-config
 export default defineConfig({
   lang: "ja",
@@ -43,12 +54,24 @@ export default defineConfig({
     // https://vitepress.dev/reference/default-theme-config
     nav: [
       { text: "Home", link: "/" },
+      { text: "座学編", link: "/text/chapter-1/1-IsuconKnowledge" },
+      { text: "実習編", link: "/text/chapter-2/1-MakeInstanceAndRunBenchmark" },
       { text: "AIで自走する", link: "/text/chapter-5/0-AIAgentRoute" },
     ], //画面右上の案内表示
     socialLinks: [
-      { icon: "github", link: "https://github.com/pikachu0310/traP-isucon-workshop" }, //githubへのリンク表示ができます
+      {
+        icon: "github",
+        link: "https://github.com/pikachu0310/traP-isucon-workshop",
+      },
     ],
-    sidebar: generateSidebar("text", "docs", "chapter"),
+    sidebar: generateSidebar(),
+    outline: { level: [2, 3], label: "このページの内容" },
+    docFooter: { prev: "前のページ", next: "次のページ" },
+    editLink: {
+      pattern:
+        "https://github.com/pikachu0310/traP-isucon-workshop/edit/main/docs/:path",
+      text: "このページの修正を提案する",
+    },
     search: {
       provider: "local",
     },
@@ -61,108 +84,19 @@ interface SidebarItem {
   items?: SidebarItem[];
 }
 
-function generateSidebar(
-  dir: string,
-  baseDir: string,
-  priorityFolder: string,
-): SidebarItem[] {
-  const absoluteDir = path.resolve(baseDir, dir);
-  const relativeDir = path.relative(baseDir, absoluteDir);
-
-  const sidebar: SidebarItem[] = [];
-
-  // 優先フォルダのアイテムを格納する配列
-  const priorityItems: SidebarItem[] = [];
-
-  // 通常のアイテムを格納する配列
-  const normalItems: SidebarItem[] = [];
-
-  fs.readdirSync(absoluteDir).forEach((file: string) => {
-    const filePath = path.join(absoluteDir, file);
-    const stat = fs.statSync(filePath);
-
-    if (stat.isDirectory()) {
-      const subDirItems = generateSidebar(filePath, baseDir, priorityFolder);
-      if (subDirItems.length > 0) {
-        // 優先フォルダかどうかを判定し、対応する配列にアイテムを追加
-        if (file.indexOf(priorityFolder) > -1) {
-          if (file == "chapter-0") {
-            priorityItems.push({
-              text: "はじめに",
-              items: subDirItems,
-            });
-          } else if (file == "chapter-1") {
-            priorityItems.push({
-              text: "座学編-ISUCONの基礎知識",
-              items: subDirItems,
-            });
-          } else if (file == "chapter-2") {
-            priorityItems.push({
-              text: "実習編-PISCONで実践してみる",
-              items: subDirItems,
-            });
-          } else if (file == "chapter-3") {
-            priorityItems.push({
-              text: "実習編-本格的に計測,改善する",
-              items: subDirItems,
-            });
-          } else if (file == "chapter-4") {
-            priorityItems.push({
-              text: "知見や有用なリンクとか",
-              items: subDirItems,
-            });
-          } else if (file == "chapter-5") {
-            priorityItems.push({
-              text: "実習編-AI Agentと走る",
-              items: subDirItems,
-            });
-          } else if (file == "chapter-6") {
-            priorityItems.push({
-              text: "応用編-AI Agentと1位を狙う",
-              items: subDirItems,
-            });
-          } else {
-            priorityItems.push({
-              text: file,
-              items: subDirItems,
-            });
-          }
-        } else {
-          normalItems.push({
-            text: file,
-            items: subDirItems,
-          });
-        }
-      }
-    } else if (stat.isFile() && file.endsWith(".md")) {
-      const content = fs.readFileSync(filePath, "utf-8");
-      const titleMatch = content.match(/^#\s+(.*)/m);
-
-      if (titleMatch) {
-        const relativePath = path.join(
-          relativeDir,
-          file.replace(/\.md$/, ".html"),
-        );
-        const link = `/${relativePath}`;
-
-        // 優先フォルダのアイテムかどうかを判定し、対応する配列にアイテムを追加
-        if (dir === priorityFolder) {
-          priorityItems.push({
-            text: titleMatch[1],
-            link,
-          });
-        } else {
-          normalItems.push({
-            text: titleMatch[1],
-            link,
-          });
-        }
-      }
-    }
+// 章の中のページは、ファイル名の順に並べる。表示名は、各ページの「# 見出し」から取る
+function generateSidebar(): SidebarItem[] {
+  return chapters.map(({ dir, text }) => {
+    const chapterDir = path.resolve("docs/text", dir);
+    const items = fs
+      .readdirSync(chapterDir)
+      .filter((file) => file.endsWith(".md"))
+      .sort()
+      .map((file) => {
+        const content = fs.readFileSync(path.join(chapterDir, file), "utf-8");
+        const title = content.match(/^#\s+(.*)/m)?.[1].trim() ?? file;
+        return { text: title, link: `/text/${dir}/${file.replace(/\.md$/, "")}` };
+      });
+    return { text, items };
   });
-
-  // 優先フォルダのアイテムを優先して追加し、通常のアイテムを後に追加
-  sidebar.push(...priorityItems, ...normalItems);
-
-  return sidebar;
 }
