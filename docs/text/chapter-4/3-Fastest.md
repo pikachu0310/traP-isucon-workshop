@@ -1,196 +1,139 @@
-# 最速で環境構築をする
-以下、ISUCON9予選問題 前提です。(まだ2024年度のISUCON11に書き換えてないです！)  
-コピペするときは以下の値を自分のに置き換えてください。置換でいけます。
-```
-グローバルIP: `18.183.138.50`
-ローカル公開鍵: `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIO3aFsxQ60hI/ZFy5vJ+N6C0ONFBkfoQXz2PuTMK+poi`
-gitメアド: "pikachu13711@gmail.com"
-gitユーザーネーム: "pikachu0310"
-gitリポジトリ名: "isucon-workshop-2023summer"
-```
-`https://piscon.trap.jp/team`でインスタンスを立てる。  
-:::details サーバーの接続設定
-ローカルPC上で以下のコマンドを実行。
-```shell
-cat >> ~/.ssh/config <<EOL
+# チートシート - 最速で環境構築をする
 
-Host isucon9-1
-  HostName 18.183.138.50
-  IdentityFile ~/.ssh/id_ed25519
-  User isucon
-EOL
-cat ~/.ssh/id_ed25519.pub
-ssh isucon@18.183.138.50
-```
-サーバー上で以下のコマンドを実行。
-```shell
-cd ~ && mkdir .ssh && chmod 744 ~/.ssh/
-echo "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIO3aFsxQ60hI/ZFy5vJ+N6C0ONFBkfoQXz2PuTMK+poi" >> .ssh/authorized_keys
-:::
-:::details ベンチマークが動くようにする設定
-```shell
-sudo bash -c 'cat <<EOL > /etc/nginx/sites-available/isucari.conf
+[実習編](/text/chapter-3/0-Github)でやった準備を、上から順番にコピペするだけで終わるようにまとめました。2 回目からの練習や、自分用のチートシートを作るときに使ってください。
+
+ISUCON11 予選（PISCON）の環境に合わせています。別の問題で使うときは、[場所や名前の調べ方](#find)を見て書き換えましょう。
+
+## 1. ベンチマークが動くようにする
+
+サーバー上で実行します。2 台目以降のサーバーでは、`isucondition-1`の数字を、そのサーバーの番号に変えてください。
+
+```shell [サーバー]
+sudo cp /etc/nginx/sites-available/isucondition.conf /etc/nginx/sites-available/isucondition.conf.bak
+sudo tee /etc/nginx/sites-available/isucondition.conf > /dev/null <<'EOF'
 server {
-        # listen 443 ssl;
-        # server_name isucon9.catatsuy.org;
-
-        # ssl_certificate //etc/nginx/sites-available/isucari.confssl/fullchain.pem;
-        # ssl_certificate_key //etc/nginx/sites-available/isucari.confssl/privkey.pem;
-
-        location / {
-                        proxy_pass http://127.0.0.1:8000;
-        }
+    location / {
+        proxy_set_header Host $http_host;
+        proxy_pass http://127.0.0.1:3000;
+    }
 }
-EOL
-'
-sudo nginx -t
-sudo systemctl reload nginx
+EOF
+cp ~/env.sh ~/env.sh.bak
+sed -i 's#^POST_ISUCONDITION_TARGET_BASE_URL=.*#POST_ISUCONDITION_TARGET_BASE_URL="http://isucondition-1.t.isucon.dev"#' ~/env.sh
+sudo nginx -t && sudo systemctl reload nginx
+sudo systemctl restart isucondition.go.service
 ```
-:::
-:::details githubの設定
-```shell
-cd ~/.ssh
-ssh-keygen -t ed25519
-cat >> ~/.ssh/config <<EOL
+
+## 2. 計測ツールを入れる
+
+```shell [サーバー]
+mkdir -p ~/tools && cd ~/tools
+wget https://github.com/percona/percona-toolkit/archive/refs/tags/v3.6.0.tar.gz
+tar zxf v3.6.0.tar.gz
+sudo install ./percona-toolkit-3.6.0/bin/pt-query-digest /usr/local/bin
+wget https://github.com/tkuchiki/alp/releases/download/v1.0.21/alp_linux_amd64.tar.gz
+tar zxf alp_linux_amd64.tar.gz
+sudo install alp /usr/local/bin
+sudo apt update && sudo apt install -y graphviz
+pt-query-digest --version && alp --version && dot -V
+```
+
+## 3. スロークエリログとアクセスログを設定する
+
+```shell [サーバー]
+sudo cp /etc/mysql/mariadb.conf.d/50-server.cnf /etc/mysql/mariadb.conf.d/50-server.cnf.bak
+sudo sed -i -e 's/^#slow_query_log_file/slow_query_log_file/' -e 's/^#long_query_time.*/long_query_time = 0/' -e 's/^\[mariadb\]$/[mariadb]\nslow_query_log/' /etc/mysql/mariadb.conf.d/50-server.cnf
+sudo systemctl restart mysql
+mysql -u isucon -pisucon -e "show variables like 'slow_query_log%'; show variables like 'long_query_time'"
+
+sudo cp /etc/nginx/nginx.conf /etc/nginx/nginx.conf.bak
+sudo sed -i '/^ *access_log /d' /etc/nginx/nginx.conf
+sudo tee /etc/nginx/conf.d/ltsv.conf > /dev/null <<'EOF'
+log_format ltsv "time:$time_local"
+                "\thost:$remote_addr"
+                "\treq:$request"
+                "\tstatus:$status"
+                "\tmethod:$request_method"
+                "\turi:$request_uri"
+                "\tsize:$body_bytes_sent"
+                "\tua:$http_user_agent"
+                "\treqtime:$request_time"
+                "\tapptime:$upstream_response_time";
+access_log /var/log/nginx/access.log ltsv;
+EOF
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+`slow_query_log`が`ON`、`long_query_time`が`0.000000`、nginx が`test is successful`になっていれば成功です。
+
+## 4. GitHub に上げる
+
+サーバー用の鍵を作ります。
+```shell [サーバー]
+ssh-keygen -t ed25519 -f ~/.ssh/github_deploy_key -N ""
+cat >> ~/.ssh/config <<'EOF'
 Host github.com
   HostName github.com
-  IdentityFile ~/.ssh/id_ed25519
+  IdentityFile ~/.ssh/github_deploy_key
+  IdentitiesOnly yes
   User git
-EOL
-chmod 644 config
-sudo chown isucon config
-cat id_ed25519.pub
+EOF
+chmod 600 ~/.ssh/config
+cat ~/.ssh/github_deploy_key.pub
 ```
-https://github.com/new でレポジトリ作ってデプロイキー登録。
-```shell
-ssh -T git@github.com
-cd ~/isucari
-echo "isucari" >> webapp/go/.gitignore
-echo "initial.sql" >> webapp/sql/.gitignore
-git config --global user.email "pikachu13711@gmail.com"
-git config --global user.name "pikachu0310"
+
+[private リポジトリを作って](https://github.com/new)、`Settings` → `Deploy keys` に、表示された公開鍵を登録します。**Allow write access** のチェックを忘れずに！
+
+名前、メールアドレス、リポジトリを自分のものに置き換えて、実行します。
+```shell [サーバー]
+cd ~/webapp
 git init
-git add webapp/README.md webapp/go webapp/sql webapp/docs
+git config user.name "YOUR_NAME"
+git config user.email "YOUR_EMAIL"
+git add .gitignore go sql
 git commit -m ":tada: Initial commit"
 git branch -M main
-git remote add origin git@github.com:pikachu0310/isucon-workshop-2023.git
+git remote add origin git@github.com:YOUR_ACCOUNT/YOUR_REPOSITORY.git
 git push -u origin main
 ```
-:::
-:::details スロークエリログ:pt-query-digestの導入
-```shell
-sudo bash -c 'cat <<EOL >> /etc/mysql/mysql.conf.d/mysqld.cnf
-slow_query_log         = 1
-slow_query_log_file    = /var/log/mysql/mysql-slow.log
-long_query_time = 0
-EOL
-'
-sudo systemctl restart mysql
-mkdir ~/tools
-cd ~/tools
-wget https://github.com/percona/percona-toolkit/archive/refs/tags/v3.5.5.tar.gz
-tar zxvf v3.5.5.tar.gz
-sudo install ./percona-toolkit-3.5.5/bin/pt-query-digest /usr/local/bin
-mkdir ~/isucari/log
+
+## 5. pprof と、計測用のスクリプト
+
+- [`go/main.go`に pprof を入れる](/text/chapter-3/3-pprof#導入方法)
+- [`~/before.sh`と`~/after.sh`を作る](/text/chapter-3/4-performance#scripts)
+
+ここまで終われば、あとは計測と改善を繰り返すだけです！
+
+## 困ったとき
+
+| やりたいこと | コマンド |
+| --- | --- |
+| CPU を使っているプロセスを見る | `htop` |
+| アプリのログを見る | `sudo journalctl -u isucondition.go.service -n 30 --no-pager` |
+| アプリのエラーだけを見る | `sudo journalctl -u isucondition.go.service --no-pager \| grep ERROR \| tail` |
+| nginx のエラーを見る | `sudo tail -n 30 /var/log/nginx/error.log` |
+| アプリが動いているか見る | `systemctl status isucondition.go.service --no-pager` |
+| データベースに入る | `mysql -u isucon -pisucon isucondition` |
+| テーブルの大きさを見る | データベースの中で`SHOW TABLE STATUS\G` |
+| Index を見る | データベースの中で`SHOW CREATE TABLE テーブル名\G` |
+| 直前の変更を取り消す | `git revert --no-edit HEAD` |
+
+直し方に迷ったら[課題のページ](/text/chapter-3/5-Challenge)、終わりが近づいたら[終了前にやること](/text/chapter-3/5-Finish)を見ましょう。
+
+## 別の問題で使うとき {#find}
+
+問題が変わると、サービスの名前や設定ファイルの場所も変わります。まずはマニュアルを読んで、書いていなければ次のコマンドで調べましょう。
+
+| 調べたいもの | コマンド |
+| --- | --- |
+| アプリのサービス名 | `systemctl list-units --type=service \| grep isu` |
+| アプリの起動のしかた | `systemctl cat サービス名` |
+| nginx の設定ファイル | `sudo nginx -T \| grep "# configuration file"` |
+| データベースの設定ファイル | `sudo grep -rlE '^\[(mysqld\|mariadb)\]' /etc/mysql` |
+| データベースのユーザーとパスワード | `cat ~/env.sh`（`systemctl cat`の`EnvironmentFile`に書いてあることが多い） |
+
+Go 以外の実装が動いているときは、サービスを切り替えます。
+```shell [サーバー]
+sudo systemctl disable --now 今動いているサービス名
+sudo systemctl enable --now Goのサービス名
 ```
-:::
-:::details アクセスログ:alpの導入
-```shell
-wget https://github.com/tkuchiki/alp/releases/download/v1.0.21/alp_linux_amd64.tar.gz
-tar zxvf alp_linux_amd64.tar.gz
-sudo install alp /usr/local/bin
-
-sudo bash -c 'cat <<EOL > /etc/nginx/nginx.conf
-user www-data;
-worker_processes 1;
-pid /run/nginx.pid;
-include /etc/nginx/modules-enabled/*.conf;
-
-error_log  /var/log/nginx/error.log error;
-
-events {
-    worker_connections 1024;
-}
-
-http {
-    include       /etc/nginx/mime.types;
-    default_type  application/octet-stream;
-
-    server_tokens off;
-    sendfile on;
-    tcp_nopush on;
-    tcp_nodelay on;
-    keepalive_timeout 120;
-    client_max_body_size 10m;
-
-    log_format ltsv "time:$time_local"
-                    "\thost:$remote_addr"
-                    "\tforwardedfor:$http_x_forwarded_for"
-                    "\treq:$request"
-                    "\tstatus:$status"
-                    "\tmethod:$request_method"
-                    "\turi:$request_uri"
-                    "\tsize:$body_bytes_sent"
-                    "\treferer:$http_referer"
-                    "\tua:$http_user_agent"
-                    "\treqtime:$request_time"
-                    "\tcache:$upstream_http_x_cache"
-                    "\truntime:$upstream_http_x_runtime"
-                    "\tapptime:$upstream_response_time"
-                    "\tvhost:$host";
-
-    access_log /var/log/nginx/access.log ltsv;
-
-    # TLS configuration
-    ssl_protocols TLSv1.2;
-    ssl_prefer_server_ciphers on;
-    ssl_ciphers 'ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:DHE-RSA-AES128-GCM-SHA256:DHE-RSA-AES256-GCM-SHA384';
-
-    include conf.d/*.conf;
-    include sites-enabled/*.conf;
-}
-EOL
-'
-sudo nginx -t
-sudo systemctl reload nginx
-```
-:::
-:::details pprofとfgprofの導入
-```shell
-sudo apt update
-sudo apt install graphviz
-```
-```go
-package main
-
-import (
-	_ "net/http/pprof" // [!code ++]
-	"github.com/felixge/fgprof" // [!code ++]
-)
-```
-次に、`main.go` の `main()` 関数の先頭に、次の3行を書き加えます。
-```go
-func main() {
-	http.DefaultServeMux.Handle("/debug/fgprof", fgprof.Handler()) // [!code ++]
-	go func() { // [!code ++]
-		log.Println(http.ListenAndServe(":6060", nil)) // [!code ++]
-	}() // [!code ++]
-
-	// 後略
-}
-```
-:::
-:::details ベンチマークの前や後、ベンチマーク中に回すコマンド
-```shell
-cd ~/isucari && git pull
-cd ~/isucari/webapp/go && make isucari && sudo systemctl restart isucari.golang.service
-sudo pt-query-digest /var/log/mysql/mysql-slow.log > ~/isucari/log/$(date +mysql-slow.log-%m-%d-%H-%M -d "+9 hours") && sudo rm /var/log/mysql/mysql-slow.log && sudo systemctl restart mysql
-sudo cat /var/log/nginx/access.log | alp ltsv -m "/users/\d+.json","/items/\d+.json","/new_items/\d+.json","/upload/.+.jpg","/transactions/\d+.png" --sort sum -r > ~/isucari/log/$(date +access.log-%m-%d-%H-%M -d "+9 hours") && sudo rm /var/log/nginx/access.log && sudo nginx -t && sudo systemctl reload nginx
-```
-```shell
-go tool pprof http://localhost:6060/debug/pprof/profile?seconds=60
-ssh -L 6070:localhost:6070 isucon9
-go tool pprof -http=localhost:6070 /home/isucon/pprof/pprof.isucari.samples.cpu.001.pb.gz
-cd ~/isucari/log
-```
-:::
