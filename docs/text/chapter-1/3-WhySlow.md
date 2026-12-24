@@ -1,5 +1,12 @@
 <script setup>
-import RequestFlow from '../../.vitepress/components/RequestFlow.vue'
+import FlowDiagram from '../../.vitepress/components/FlowDiagram.vue'
+
+const steps = [
+  { name: 'ブラウザ', role: 'ページを開く' },
+  { name: 'nginx', role: 'リクエストを受け取って渡す', note: '調べるツール', value: 'alp' },
+  { name: 'アプリケーション', role: 'Go のプログラムが処理する', note: '調べるツール', value: 'pprof' },
+  { name: 'データベース', role: 'データを探す・保存する', note: '調べるツール', value: 'pt-query-digest' },
+]
 </script>
 
 # 遅くなる原因と、改善の基礎
@@ -11,7 +18,7 @@ import RequestFlow from '../../.vitepress/components/RequestFlow.vue'
 
 ブラウザでページを開くと、リクエストは次の順番で進みます。
 
-<RequestFlow />
+<FlowDiagram label="リクエストが通る順番" :steps="steps" :arrow="['⇄', '⇅']" />
 
 データベースが見つけたデータを、アプリケーションが使いやすい形に整えて、nginx がブラウザに返します。
 

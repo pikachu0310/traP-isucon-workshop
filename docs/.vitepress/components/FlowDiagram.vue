@@ -1,22 +1,21 @@
 <script setup lang="ts">
-// リクエストがどこを通るかと、そこを調べる計測ツールの図
-const steps = [
-  { name: "ブラウザ", role: "ページを開く", tool: "" },
-  { name: "nginx", role: "リクエストを受け取って渡す", tool: "alp" },
-  { name: "アプリケーション", role: "Go のプログラムが処理する", tool: "pprof" },
-  { name: "データベース", role: "データを探す・保存する", tool: "pt-query-digest" },
-];
+// 箱を矢印でつないだ図。スマホでは縦に並ぶ
+defineProps<{
+  label: string;
+  steps: { name: string; role: string; note?: string; value?: string }[];
+  arrow?: [string, string]; // [横並びのとき, 縦並びのとき]
+}>();
 </script>
 
 <template>
-  <ol class="flow" aria-label="リクエストが通る順番">
+  <ol class="flow" :aria-label="label" :style="{ '--arrow': `'${arrow?.[0] ?? '→'}'`, '--arrow-sp': `'${arrow?.[1] ?? '↓'}'` }">
     <li v-for="step in steps" :key="step.name">
       <div class="box">
         <strong>{{ step.name }}</strong>
         <span>{{ step.role }}</span>
       </div>
-      <div class="tool">
-        <template v-if="step.tool">調べるツール<b>{{ step.tool }}</b></template>
+      <div class="note">
+        <template v-if="step.value">{{ step.note }}<b>{{ step.value }}</b></template>
       </div>
     </li>
   </ol>
@@ -37,7 +36,7 @@ const steps = [
   margin: 0;
 }
 .flow li + li::before {
-  content: "⇄";
+  content: var(--arrow);
   position: absolute;
   top: 26px;
   left: -23px;
@@ -62,14 +61,14 @@ const steps = [
   font-size: 12px;
   color: var(--vp-c-text-2);
 }
-.tool {
+.note {
   margin-top: 8px;
   text-align: center;
   font-size: 12px;
   line-height: 1.5;
   color: var(--vp-c-text-2);
 }
-.tool b {
+.note b {
   display: block;
   font-size: 13px;
   color: var(--vp-c-brand);
@@ -85,7 +84,7 @@ const steps = [
     gap: 12px;
   }
   .flow li + li::before {
-    content: "⇅";
+    content: var(--arrow-sp);
     top: -25px;
     left: calc(50% - 68px);
   }
@@ -93,7 +92,7 @@ const steps = [
     flex: 1;
     height: auto;
   }
-  .tool {
+  .note {
     width: 112px;
     margin-top: 0;
     text-align: left;
