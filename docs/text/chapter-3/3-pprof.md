@@ -57,7 +57,7 @@ go build -o isucondition .
 sudo systemctl restart isucondition.go.service
 ```
 
-何も表示されずに終われば成功です。エラーが出たら、表示された行番号の所を直しましょう。
+エラーが出なければ成功です。（初めてのビルドでは、`go: downloading ...`と表示されます。）`./main.go:10:5: ...`のようなエラーが出たら、表示された行番号の所を直しましょう。
 
 結果をグラフで表示するためのツールも入れておきます。
 

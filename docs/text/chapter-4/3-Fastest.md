@@ -110,6 +110,7 @@ git push -u origin main
 | --- | --- |
 | CPU を使っているプロセスを見る | `htop` |
 | アプリのログを見る | `sudo journalctl -u isucondition.go.service -n 30 --no-pager` |
+| アプリのエラーだけを見る | `sudo journalctl -u isucondition.go.service --no-pager \| grep ERROR \| tail` |
 | nginx のエラーを見る | `sudo tail -n 30 /var/log/nginx/error.log` |
 | アプリが動いているか見る | `systemctl status isucondition.go.service --no-pager` |
 | データベースに入る | `mysql -u isucon -pisucon isucondition` |

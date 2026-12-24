@@ -66,10 +66,11 @@ go tool pprof -no_browser -http=localhost:6070 "$(ls -t ~/pprof/*.pb.gz | head -
 コードを書き換えると、必ずどこかで動かなくなります。落ち着いて、次の順番で調べましょう。
 
 1. **`~/before.sh`が途中で止まった**: ビルドに失敗しています。`./main.go:1100:5: ...`のように、間違っている行の番号が表示されるので、そこを直します。
-2. **ベンチマークが失敗した**: アプリケーションのログを見ます。エラーの内容（`message`）と、`main.go`の何行目で起きたのか（`line`）が書かれています。
+2. **ベンチマークが失敗した**: アプリケーションのログから、エラーだけを取り出します。エラーの内容（`message`）と、`main.go`の何行目で起きたのか（`line`）が書かれています。
 ```shell [サーバー]
-sudo journalctl -u isucondition.go.service -n 30 --no-pager
+sudo journalctl -u isucondition.go.service --no-pager | grep '"level":"ERROR"' | tail -n 10
 ```
+`Bad isu_uuid`は、ベンチマーカーがわざと間違ったリクエストを送ったときのものなので、気にしなくて大丈夫です。何も出ないときは、`sudo journalctl -u isucondition.go.service -n 30 --no-pager`で、アプリが起動できているかを見ましょう。
 3. **原因が分からない**: 最後のコミットを取り消して、動いていた状態に戻します。自分の PC 上で次のコマンドを実行したら、もう一度`~/before.sh`を実行しましょう。
 ```shell [自分の PC]
 git revert --no-edit HEAD

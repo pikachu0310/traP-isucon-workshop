@@ -75,7 +75,7 @@ pt-query-digest --version
 ```
 ログを書き込む分だけ、少しスコアが下がりましたね。計測のログは、[競技が終わる前に止めます](./5-Finish)。
 
-終わったら、ログを集計します。
+終わったら、ログを集計します。1 分くらいかかることがあるので、画面が変わらなくても待ちましょう。
 ```shell [サーバー]
 sudo pt-query-digest /var/log/mysql/mariadb-slow.log | less
 ```
