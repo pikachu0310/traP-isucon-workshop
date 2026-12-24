@@ -21,7 +21,7 @@
 これから「直す → ベンチマーク → 解析」を何度も繰り返します。毎回コマンドを打つのは大変なので、スクリプトにまとめましょう。  
 サーバー上で、以下のコマンドを実行してください。
 
-```shell
+```shell [サーバー]
 cat > ~/before.sh <<'EOF'
 #!/bin/bash
 # ベンチマークの前に実行する。最新のコードを反映して、ログを空にする
@@ -57,7 +57,7 @@ chmod +x ~/before.sh ~/after.sh
 4. ベンチマークが終わったら、`~/after.sh`を実行する
 
 pprof の結果は、[前の章](./3-pprof#計測結果の可視化)と同じ方法でブラウザに表示できます。最新のファイルは、次のコマンドで開けます。
-```shell
+```shell [サーバー]
 go tool pprof -no_browser -http=localhost:6070 "$(ls -t ~/pprof/*.pb.gz | head -n 1)"
 ```
 
@@ -67,11 +67,11 @@ go tool pprof -no_browser -http=localhost:6070 "$(ls -t ~/pprof/*.pb.gz | head -
 
 1. **`~/before.sh`が途中で止まった**: ビルドに失敗しています。`./main.go:1100:5: ...`のように、間違っている行の番号が表示されるので、そこを直します。
 2. **ベンチマークが失敗した**: アプリケーションのログを見ます。エラーの内容（`message`）と、`main.go`の何行目で起きたのか（`line`）が書かれています。
-```shell
+```shell [サーバー]
 sudo journalctl -u isucondition.go.service -n 30 --no-pager
 ```
 3. **原因が分からない**: 最後のコミットを取り消して、動いていた状態に戻します。自分の PC 上で次のコマンドを実行したら、もう一度`~/before.sh`を実行しましょう。
-```shell
+```shell [自分の PC]
 git revert --no-edit HEAD
 git push
 ```

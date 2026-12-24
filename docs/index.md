@@ -24,8 +24,8 @@ features: #トップページに並んでいるボタンです。サイドバー
       details: サイトが遅くなる原因と直し方の基本、始まる前に準備しておくことを学ぶ。
       link: /text/chapter-1/1-IsuconKnowledge
     - title: 実習編 - PISCONで実践してみる
-      details: サーバーを立てて、初めてのベンチマークを回す。
-      link: /text/chapter-2/1-MakeInstanceAndRunBenchmark
+      details: 必要なものを用意して、サーバーを立てて、初めてのベンチマークを回す。
+      link: /text/chapter-2/0-Prepare
     - title: 実習編 - 本格的に計測、改善する
       details: ツールでボトルネックを見つけて、9,372点から36,141点まで上げる。
       link: /text/chapter-3/0-Github
@@ -36,7 +36,7 @@ features: #トップページに並んでいるボタンです。サイドバー
       details: メモリ化と3台構成でさらに上を目指した記録。失敗も載せた読み物。
       link: /text/chapter-6/0-AdvancedRoute
     - title: 知見や有用なリンクとか
-      details: チートシート、改善のネタ、過去の講習会。追加したいことがあればPRをお願いします。
+      details: 用語集、チートシート、改善のネタ、過去の講習会。追加したいことがあればPRをお願いします。
       link: /text/chapter-4/1-Chiken
 
 ---

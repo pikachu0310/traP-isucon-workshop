@@ -8,7 +8,7 @@ ISUCON11 予選（PISCON）の環境に合わせています。別の問題で�
 
 サーバー上で実行します。2 台目以降のサーバーでは、`isucondition-1`の数字を、そのサーバーの番号に変えてください。
 
-```shell
+```shell [サーバー]
 sudo cp /etc/nginx/sites-available/isucondition.conf /etc/nginx/sites-available/isucondition.conf.bak
 sudo tee /etc/nginx/sites-available/isucondition.conf > /dev/null <<'EOF'
 server {
@@ -26,7 +26,7 @@ sudo systemctl restart isucondition.go.service
 
 ## 2. 計測ツールを入れる
 
-```shell
+```shell [サーバー]
 mkdir -p ~/tools && cd ~/tools
 wget https://github.com/percona/percona-toolkit/archive/refs/tags/v3.6.0.tar.gz
 tar zxf v3.6.0.tar.gz
@@ -40,7 +40,7 @@ pt-query-digest --version && alp --version && dot -V
 
 ## 3. スロークエリログとアクセスログを設定する
 
-```shell
+```shell [サーバー]
 sudo cp /etc/mysql/mariadb.conf.d/50-server.cnf /etc/mysql/mariadb.conf.d/50-server.cnf.bak
 sudo sed -i -e 's/^#slow_query_log_file/slow_query_log_file/' -e 's/^#long_query_time.*/long_query_time = 0/' -e 's/^\[mariadb\]$/[mariadb]\nslow_query_log/' /etc/mysql/mariadb.conf.d/50-server.cnf
 sudo systemctl restart mysql
@@ -69,7 +69,7 @@ sudo nginx -t && sudo systemctl reload nginx
 ## 4. GitHub に上げる
 
 サーバー用の鍵を作ります。
-```shell
+```shell [サーバー]
 ssh-keygen -t ed25519 -f ~/.ssh/github_deploy_key -N ""
 cat >> ~/.ssh/config <<'EOF'
 Host github.com
@@ -85,7 +85,7 @@ cat ~/.ssh/github_deploy_key.pub
 [private リポジトリを作って](https://github.com/new)、`Settings` → `Deploy keys` に、表示された公開鍵を登録します。**Allow write access** のチェックを忘れずに！
 
 名前、メールアドレス、リポジトリを自分のものに置き換えて、実行します。
-```shell
+```shell [サーバー]
 cd ~/webapp
 git init
 git config user.name "YOUR_NAME"
@@ -132,7 +132,7 @@ git push -u origin main
 | データベースのユーザーとパスワード | `cat ~/env.sh`（`systemctl cat`の`EnvironmentFile`に書いてあることが多い） |
 
 Go 以外の実装が動いているときは、サービスを切り替えます。
-```shell
+```shell [サーバー]
 sudo systemctl disable --now 今動いているサービス名
 sudo systemctl enable --now Goのサービス名
 ```

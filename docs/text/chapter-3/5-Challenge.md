@@ -78,7 +78,7 @@ server {
 }
 ```
 文法をチェックして、反映させます。
-```shell
+```shell [サーバー]
 sudo nginx -t
 sudo systemctl reload nginx
 ```
@@ -259,7 +259,7 @@ innodb_flush_log_at_trx_commit = 2 // [!code ++]
 slow_query_log
 ```
 データベースを再起動して、反映させます。
-```shell
+```shell [サーバー]
 sudo systemctl restart mysql
 ```
 
@@ -295,7 +295,7 @@ dropProbability := 0.0 // [!code ++]
 ### 2 台目: ほかのサーバーから接続できるようにする
 初期状態のデータベースは、同じサーバーの中からしか接続できません。2 台目のサーバー上で、以下のコマンドを実行してください。
 
-```shell
+```shell [サーバー]
 sudo sed -i 's/^bind-address.*/bind-address = 0.0.0.0/' /etc/mysql/mariadb.conf.d/50-server.cnf
 sudo systemctl restart mysql
 sudo mysql -e "CREATE USER 'isucon'@'%' IDENTIFIED BY 'isucon'; GRANT ALL PRIVILEGES ON isucondition.* TO 'isucon'@'%';"
@@ -304,7 +304,7 @@ sudo mysql -e "CREATE USER 'isucon'@'%' IDENTIFIED BY 'isucon'; GRANT ALL PRIVIL
 ### 1 台目: 接続先を変える
 まず、1 台目のサーバー上から、2 台目のデータベースに接続できるか確認します。
 
-```shell
+```shell [サーバー]
 mysql -h 2台目のプライベートIPアドレス -u isucon -pisucon isucondition -e 'SELECT 1'
 ```
 
@@ -317,7 +317,7 @@ MYSQL_HOST="2台目のプライベートIPアドレス" // [!code ++]
 
 アプリケーションを再起動して、使わなくなった 1 台目のデータベースを止めます。
 
-```shell
+```shell [サーバー]
 sudo systemctl restart isucondition.go.service
 sudo systemctl disable --now mariadb
 ```

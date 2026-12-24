@@ -3,7 +3,7 @@
 ## ベンチマーカーが動くように、設定をする。
 初期状態の nginx は HTTPS でしか通信を受け付けないので、ベンチマーカーが接続できません。HTTP で受け付けるように、サーバー内の`/etc/nginx/sites-available/isucondition.conf`ファイルを書き換えます。([PISCONドキュメントページ](https://piscon.trap.jp/docs)より)  
 ファイル編集コマンド`nano`や`vim`を使っても良いのですが、あまりここで躓いて欲しくないので、以下のコマンドを用意しました。サーバーに入って、以下のコマンドを実行してください。
-```shell
+```shell [サーバー]
 sudo cp /etc/nginx/sites-available/isucondition.conf /etc/nginx/sites-available/isucondition.conf.bak
 sudo bash -c 'cat <<EOL > /etc/nginx/sites-available/isucondition.conf
 server {
@@ -21,7 +21,7 @@ EOL
 '
 ```
 上記のコマンドで設定ファイルを書き換えたら、nginxを再起動して設定を反映させます。
-```shell
+```shell [サーバー]
 sudo nginx -t # 先ほど変更したファイルが、正しく読み込めるかチェック
 sudo systemctl reload nginx # Nginxの設定を再読み込み
 ```
@@ -30,7 +30,7 @@ sudo systemctl reload nginx # Nginxの設定を再読み込み
 :::warning 2台目以降のサーバーを使っている人へ
 `isucondition-1.t.isucon.dev`の数字を、サーバーのN台目の数字に合わせてから実行してください！(3台目であれば`isucondition-3.t.isucon.dev`)
 :::
-```shell
+```shell [サーバー]
 cp /home/isucon/env.sh /home/isucon/env.sh.bak
 sudo bash -c 'cat <<EOL > /home/isucon/env.sh 
 MYSQL_HOST="127.0.0.1"
@@ -44,15 +44,15 @@ EOL
 ```
 
 上記のコマンドで環境変数を書き換えたら、以下のコマンドでアプリを再起動して反映させます。
-```shell
+```shell [サーバー]
 sudo systemctl restart isucondition.go.service # アプリ(isucondition)の再起動
 sudo systemctl --no-pager status isucondition.go.service # 正常に起動したか確認
 ```
 
-これで、ベンチマークが正常に実行できます。
+`Active: active (running)`と表示されれば成功です。これで、ベンチマークが正常に実行できます。
 
 ## 初めての計測
-改めて、再度ベンチマークを回しましょう！  
+改めて、ポータルからベンチマークを回しましょう！  
 ベンチマークを回してる間に、サーバー上で`htop`と入力し実行しましょう。  
 `htop`とは、CPUやメモリをどのプロセスが使っているかを見る`process viewer`です。環境に入っていない場合は`top`でも確認できます。  
 ![](../chapter-3/4-img/img_3.png)
@@ -89,7 +89,7 @@ ReadCriticalCondition: 187
 
 :::tip 点数が1000点前後から上がらないとき
 `~/env.sh`の`isucondition-1.t.isucon.dev`の数字が、使っているサーバーの番号と違うかもしれません。`nano ~/env.sh`で直したら、次のコマンドで反映させてください。
-```shell
+```shell [サーバー]
 sudo systemctl restart isucondition.go.service
 ```
 :::

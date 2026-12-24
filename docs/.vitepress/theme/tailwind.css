@@ -131,3 +131,53 @@
   white-space: pre-wrap;
   width: auto;
 }
+
+/* コマンドをどこで実行するか（自分の PC / サーバー / データベース）を、コードの上に表示する */
+[data-where="pc"] { --where: #0b6bcb; }
+[data-where="server"] { --where: #a34d00; }
+[data-where="db"] { --where: #1a7f4b; }
+.dark [data-where="pc"] { --where: #6cb6ff; }
+.dark [data-where="server"] { --where: #ffa657; }
+.dark [data-where="db"] { --where: #5fd394; }
+
+.vp-doc div[data-where] {
+  padding-top: 32px;
+}
+.vp-doc div[data-where] > .where {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 4;
+  height: 32px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--vp-code-block-divider-color);
+  color: var(--where);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 32px;
+}
+.vp-doc div[data-where] > .where::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.vp-doc div[data-where] > .where::after {
+  content: "で実行";
+  font-weight: 400;
+}
+.vp-doc div[data-where] pre {
+  padding: 14px 0;
+}
+.vp-doc div[data-where] .line-numbers-wrapper {
+  top: 32px;
+  padding-top: 14px;
+}
+.vp-doc div[data-where] > button.copy {
+  top: 37px;
+}
+.vp-doc div[data-where] > .lang {
+  display: none;
+}

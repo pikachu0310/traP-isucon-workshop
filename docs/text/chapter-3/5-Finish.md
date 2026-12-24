@@ -9,7 +9,7 @@ ISUCON11 予選の最終スコアは、競技が終わったあとに、**運営
 スロークエリログとアクセスログは、書き込むだけでもサーバーの力を使います。スロークエリログは、1 回のベンチマークで 200 MB を超えることもあります。もう計測しないので、止めてしまいましょう。
 
 スロークエリログを止めます。
-```shell
+```shell [サーバー]
 sudo sed -i 's/^slow_query_log$/#slow_query_log/' /etc/mysql/mariadb.conf.d/50-server.cnf
 sudo systemctl restart mysql
 ```
@@ -19,7 +19,7 @@ sudo systemctl restart mysql
 access_log /var/log/nginx/access.log ltsv; // [!code --]
 access_log off; // [!code ++]
 ```
-```shell
+```shell [サーバー]
 sudo nginx -t
 sudo systemctl reload nginx
 ```
@@ -30,7 +30,7 @@ sudo systemctl reload nginx
 
 まず、サーバーが起動したときに、自動で起動する設定になっているかを確認します。
 
-```shell
+```shell [サーバー]
 systemctl is-enabled nginx mysql isucondition.go.service
 ```
 
@@ -38,13 +38,13 @@ systemctl is-enabled nginx mysql isucondition.go.service
 
 次に、アプリをブラウザで開いて、**椅子の画面を 1 つ表示しておきます**。そのまま、サーバーを再起動しましょう。
 
-```shell
+```shell [サーバー]
 sudo reboot
 ```
 
 1 分ほど待ってから、もう一度サーバーに入って確認します。
 
-```shell
+```shell [サーバー]
 systemctl is-active nginx mysql isucondition.go.service
 ```
 

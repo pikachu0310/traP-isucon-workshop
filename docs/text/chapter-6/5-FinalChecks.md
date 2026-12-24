@@ -20,7 +20,7 @@
 
 自動で起動しているかは、次のコマンドで確認できます。
 
-```shell
+```shell [サーバー]
 systemctl is-active nginx mysql isucondition.go.service
 systemctl is-enabled nginx mysql isucondition.go.service
 ```

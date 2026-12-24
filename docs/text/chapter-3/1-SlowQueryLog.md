@@ -9,12 +9,12 @@
 スロークエリログは、実行に時間がかかった SQL を記録する機能です。初期状態ではオフなので、オンにしましょう。
 
 サーバー上で、設定ファイルをコピーしてから開きます。
-```shell
+```shell [サーバー]
 sudo cp /etc/mysql/mariadb.conf.d/50-server.cnf /etc/mysql/mariadb.conf.d/50-server.cnf.bak
 sudo nano /etc/mysql/mariadb.conf.d/50-server.cnf
 ```
 
-65 行目の近くで、`#`を消して、`long_query_time`を`0`に変えます。
+`Ctrl + W`で`slow_query`を探すと、65 行目の近くに次の 2 行があります。先頭の`#`を消して、`long_query_time`を`0`に変えます。
 ```txt
 #slow_query_log_file    = /var/log/mysql/mariadb-slow.log // [!code --]
 #long_query_time        = 10 // [!code --]
@@ -22,7 +22,7 @@ slow_query_log_file    = /var/log/mysql/mariadb-slow.log // [!code ++]
 long_query_time        = 0 // [!code ++]
 ```
 
-130 行目の近くにある`[mariadb]`の下に、1 行追加します。
+次に、130 行目の近くにある`[mariadb]`を探して、その下に 1 行追加します。
 ```txt
 [mariadb]
 slow_query_log // [!code ++]
@@ -32,8 +32,10 @@ slow_query_log // [!code ++]
 - `slow_query_log_file`: ログを書き込むファイルです。
 - `long_query_time`: 何秒以上かかった SQL を記録するかです。`0`にすると、**すべての SQL** を記録します。
 
+書けたら、`Ctrl + X` → `Y` → `Enter`で保存して終わります。（[nano の使い方](/text/chapter-1/2-LinuxCommand#ファイルの編集に慣れよう)）
+
 再起動して、設定を反映させます。
-```shell
+```shell [サーバー]
 sudo systemctl restart mysql
 mysql -u isucon -pisucon -e "show variables like 'slow_query_log%'"
 ```
@@ -54,7 +56,7 @@ mysql -u isucon -pisucon -e "show variables like 'slow_query_log%'"
 ## 解析ツールを入れる
 
 ログをそのまま読むのは大変なので、`pt-query-digest`で集計します。
-```shell
+```shell [サーバー]
 mkdir -p ~/tools
 cd ~/tools
 wget https://github.com/percona/percona-toolkit/archive/refs/tags/v3.6.0.tar.gz
@@ -74,14 +76,14 @@ pt-query-digest --version
 ログを書き込む分だけ、少しスコアが下がりましたね。計測のログは、[競技が終わる前に止めます](./5-Finish)。
 
 終わったら、ログを集計します。
-```shell
+```shell [サーバー]
 sudo pt-query-digest /var/log/mysql/mariadb-slow.log | less
 ```
 とても長い結果が出てきますが、全部読まなくて大丈夫です！矢印キーで動かして、`q`キーで終了します。
 
 :::tip とても長い`INSERT`が出てきて読みにくいとき
 初期データを入れる SQL が混ざっています。次のようにすると、2000 文字以下の SQL だけを集計できます。
-```shell
+```shell [サーバー]
 sudo pt-query-digest --filter 'length($event->{arg}) <= 2000' /var/log/mysql/mariadb-slow.log | less
 ```
 :::
@@ -138,10 +140,10 @@ SELECT * FROM `isu_condition` WHERE `jia_isu_uuid` = '9bf796ff-623a-4f24-8f67-46
 ### EXPLAIN で、探し方を確かめる
 
 `EXPLAIN`を SQL の前に付けると、データベースがどうやって行を探すのかを教えてくれます。データベースに入って、自分の結果に出てきた SQL で試してみましょう。
-```shell
+```shell [サーバー]
 mysql -u isucon -pisucon isucondition
 ```
-```sql
+```sql [データベース]
 EXPLAIN SELECT * FROM `isu_condition` WHERE `jia_isu_uuid` = '9bf796ff-623a-4f24-8f67-464870ad60f8' ORDER BY timestamp DESC\G
 ```
 ```
@@ -173,14 +175,14 @@ possible_keys: NULL
 ALTER TABLE isu_condition ADD INDEX jia_isu_uuid_index (jia_isu_uuid);
 ```
 GitHub に push します。
-```shell
+```shell [自分の PC]
 git add sql/0_Schema.sql
 git commit -m ":zap: isu_condition の jia_isu_uuid に INDEX を追加"
 git push origin main
 ```
 
 **サーバー上**で pull して、前回のログを空にします。空にしないと、前のベンチマークの結果が混ざってしまいます。
-```shell
+```shell [サーバー]
 cd ~/webapp
 git pull --ff-only
 sudo truncate -s 0 /var/log/mysql/mariadb-slow.log
@@ -198,7 +200,7 @@ sudo truncate -s 0 /var/log/mysql/mariadb-slow.log
 ## もう一度計測する
 
 直したら、また計測です。今度は、あとで比べられるように結果を`~/log`に保存しておきます。
-```shell
+```shell [サーバー]
 mkdir -p ~/log
 sudo pt-query-digest /var/log/mysql/mariadb-slow.log > ~/log/$(date +mysql-slow.log-%m-%d-%H-%M -d "+9 hours")
 less $(ls -t ~/log/mysql-slow.log-* | head -n 1)

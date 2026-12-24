@@ -5,6 +5,7 @@ const customElements = ["mjx-container"];
 import markdownItContainer from "markdown-it-container";
 
 const containerMdExtend = require("./plugins/md/index.js");
+import { wherePlugin } from "./plugins/md/where";
 import fs from "fs";
 import path from "path";
 
@@ -41,6 +42,7 @@ export default defineConfig({
     config: (md) => {
       md.use(markdownItContainer, "spoiler", containerMdExtend(md));
       md.use(mathjax3);
+      md.use(wherePlugin);
     },
   },
   vue: {
@@ -55,7 +57,7 @@ export default defineConfig({
     nav: [
       { text: "Home", link: "/" },
       { text: "座学編", link: "/text/chapter-1/1-IsuconKnowledge" },
-      { text: "実習編", link: "/text/chapter-2/1-MakeInstanceAndRunBenchmark" },
+      { text: "実習編", link: "/text/chapter-2/0-Prepare" },
       { text: "AIで自走する", link: "/text/chapter-5/0-AIAgentRoute" },
     ], //画面右上の案内表示
     socialLinks: [

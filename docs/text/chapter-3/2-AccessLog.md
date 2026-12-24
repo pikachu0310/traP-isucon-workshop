@@ -12,7 +12,7 @@
 今回は`alp`というアクセスログ解析ツールを使います。  
 URI ごとの処理時間の合計や平均、何回リクエストが来たかなどを見やすく集計してくれます。  
 以下のコマンドを実行して、`alp`をインストールします。
-```shell
+```shell [サーバー]
 mkdir -p ~/tools
 cd ~/tools
 wget https://github.com/tkuchiki/alp/releases/download/v1.0.21/alp_linux_amd64.tar.gz
@@ -25,12 +25,12 @@ sudo install alp /usr/local/bin
 初期状態のログには、**処理にかかった時間が書かれていません**。`alp`で集計できるように、形式を変えましょう。
 
 サーバー上で、設定ファイルをコピーしてから開きます。
-```shell
+```shell [サーバー]
 sudo cp /etc/nginx/nginx.conf /etc/nginx/nginx.conf.bak
 sudo nano /etc/nginx/nginx.conf
 ```
 
-`access_log`の行を消して、代わりに次の内容を追加します。
+`Ctrl + W`で`access_log`を探します。その行を`Ctrl + K`で消して、代わりに次の内容を追加します。
 ```nginx
 access_log  /var/log/nginx/access.log  main; // [!code --]
 log_format ltsv "time:$time_local" // [!code ++]
@@ -54,7 +54,7 @@ access_log /var/log/nginx/access.log ltsv; // [!code ++]
 `reqtime`が、リクエストを受け取ってから返し終わるまでの時間です。
 
 書き換えたら、以下のコマンドで文法をチェックして、設定を反映させましょう。
-```shell
+```shell [サーバー]
 sudo nginx -t
 sudo systemctl reload nginx
 ```
@@ -62,11 +62,11 @@ sudo systemctl reload nginx
 
 ## アクセスログを計測する
 計測する前に、既にあるアクセスログを空にしましょう。
-```shell
+```shell [サーバー]
 sudo truncate -s 0 /var/log/nginx/access.log
 ```
 その後、ベンチマークを実行しましょう。終わったら、以下のコマンドでアクセスログを解析しましょう。
-```shell
+```shell [サーバー]
 sudo cat /var/log/nginx/access.log | alp ltsv
 ```
 ```
@@ -80,7 +80,7 @@ sudo cat /var/log/nginx/access.log | alp ltsv
 ```
 `/api/isu/b82dcff4-8fae-4773-9956-22ab354adb7e`や、`/api/isu/328f8053-64ab-4336-b400-728d873982f2/icon`など、同じような URL が多数あります。  
 これらは同じ関数で処理されるので、`-m`オプションに正規表現を渡して、1 行にまとめましょう。見たい列だけを`-o`で選び、`--sort sum -r`で合計時間が長い順に並べます。
-```shell
+```shell [サーバー]
 sudo cat /var/log/nginx/access.log | alp ltsv --sort sum -r -o count,method,uri,sum,avg,p95 -m "^/api/isu/[^/]+/icon$,^/api/isu/[^/]+/graph$,^/api/isu/[^/]+$,^/api/condition/[^/]+$,^/isu/[^/]+/graph$,^/isu/[^/]+/condition$,^/isu/[^/]+$,^/assets/"
 ```
 ```
@@ -134,6 +134,6 @@ func postIsuCondition(c echo.Context) error {
 
 ## ログを空にする
 アクセスログも、スロークエリログと同じように、前のベンチマークの分が残ります。解析したら空にしておきましょう。
-```shell
+```shell [サーバー]
 sudo truncate -s 0 /var/log/nginx/access.log
 ```

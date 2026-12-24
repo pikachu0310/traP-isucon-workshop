@@ -5,9 +5,9 @@
 ## AI がサーバーに入れるようにする
 
 AI は、自分の PC から`ssh`でサーバーを操作します。
-[`ssh isucon1`で接続できるようにする](/text/chapter-2/2-EnterServerAndSomeSetting)の設定をして、パスワードなしで入れるか確認しましょう。
+[`ssh isucon1`で接続できるようにする](/text/chapter-2/2-EnterServerAndSomeSetting#ssh-config)の設定をして、パスワードなしで入れるか確認しましょう。
 
-```shell
+```shell [自分の PC]
 ssh isucon1 hostname
 ```
 
@@ -19,7 +19,7 @@ ssh isucon1 hostname
 
 次に、作業用のディレクトリを作って、そこで AI エージェントを起動します。
 
-```shell
+```shell [自分の PC]
 mkdir -p ~/isucon-ai
 cd ~/isucon-ai
 ```
