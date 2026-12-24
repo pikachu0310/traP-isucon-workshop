@@ -36,7 +36,7 @@ features: #トップページに並んでいるボタンです。サイドバー
       details: メモリ化と3台構成でさらに上を目指した記録。失敗も載せた読み物。
       link: /text/chapter-6/0-AdvancedRoute
     - title: 知見や有用なリンクとか
-      details: 改善のネタ、過去の講習会、環境構築のメモ。追加したいことがあればPRをお願いします。
+      details: チートシート、改善のネタ、過去の講習会。追加したいことがあればPRをお願いします。
       link: /text/chapter-4/1-Chiken
 
 ---

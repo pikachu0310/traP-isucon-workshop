@@ -16,7 +16,7 @@
 この章でやっている改善は、すべて[このリポジトリのコミット](https://github.com/pikachu0310/PISCON2024-workshop/commits/main/)で見られます。
 :::
 
-## 計測をコマンド 1 つでできるようにする
+## 計測をコマンド 1 つでできるようにする {#scripts}
 
 これから「直す → ベンチマーク → 解析」を何度も繰り返します。毎回コマンドを打つのは大変なので、スクリプトにまとめましょう。  
 サーバー上で、以下のコマンドを実行してください。
@@ -80,13 +80,13 @@ git push
 
 ```
 # Profile
-# Rank Query ID                            Response time Calls  R/Call V/M
-# ==== =================================== ============= ====== ====== ===
-#    1 0x931A992E852C61FC6D46141A39DEF4FE  44.3574 33.0%  15928 0.0028  0.01 SELECT isu_condition
-#    2 0xFFFCA4D67EA0A788813031B8BBC3B329  39.4337 29.3%   9213 0.0043  0.00 COMMIT
-#    3 0xB8B32624C3268C0925657C305C0ED778  14.8722 11.1%  73074 0.0002  0.00 INSERT isu_condition
-#    4 0x9C6C682008AE0D08F3E2A0049B030C70  14.1167 10.5%   3253 0.0043  0.01 SELECT isu_condition
-#    5 0xDA556F9115773A1A99AA0165670CE848  12.1349  9.0% 139535 0.0001  0.00 ADMIN PREPARE
+# Rank Query ID      Response time Calls  R/Call V/M
+# ==== ============= ============= ====== ====== ===
+#    1 0x931A992E...  44.3574 33.0%  15928 0.0028  0.01 SELECT isu_condition
+#    2 0xFFFCA4D6...  39.4337 29.3%   9213 0.0043  0.00 COMMIT
+#    3 0xB8B32624...  14.8722 11.1%  73074 0.0002  0.00 INSERT isu_condition
+#    4 0x9C6C6820...  14.1167 10.5%   3253 0.0043  0.01 SELECT isu_condition
+#    5 0xDA556F91...  12.1349  9.0% 139535 0.0001  0.00 ADMIN PREPARE
 ```
 ```
 +-------+--------+----------------------------+---------+-------+-------+
@@ -146,13 +146,13 @@ commit して push したら、`~/before.sh`を実行して、ベンチマーク
 
 ```
 # Profile
-# Rank Query ID                            Response time Calls  R/Call V/M
-# ==== =================================== ============= ====== ====== ===
-#    1 0xFFFCA4D67EA0A788813031B8BBC3B329  37.6853 32.0%  10285 0.0037  0.00 COMMIT
-#    2 0x9C6C682008AE0D08F3E2A0049B030C70  20.0148 17.0%   4151 0.0048  0.01 SELECT isu_condition
-#    3 0xDA556F9115773A1A99AA0165670CE848  18.4219 15.6% 180079 0.0001  0.00 ADMIN PREPARE
-#    4 0xAC9E2250E1642BFE9823A9B9ECA1A419  14.4006 12.2%  28162 0.0005  0.00 SELECT isu_condition
-#    5 0xB8B32624C3268C0925657C305C0ED778  13.3736 11.3%  74874 0.0002  0.00 INSERT isu_condition
+# Rank Query ID      Response time Calls  R/Call V/M
+# ==== ============= ============= ====== ====== ===
+#    1 0xFFFCA4D6...  37.6853 32.0%  10285 0.0037  0.00 COMMIT
+#    2 0x9C6C6820...  20.0148 17.0%   4151 0.0048  0.01 SELECT isu_condition
+#    3 0xDA556F91...  18.4219 15.6% 180079 0.0001  0.00 ADMIN PREPARE
+#    4 0xAC9E2250...  14.4006 12.2%  28162 0.0005  0.00 SELECT isu_condition
+#    5 0xB8B32624...  13.3736 11.3%  74874 0.0002  0.00 INSERT isu_condition
 ```
 ```
 +-------+--------+----------------------------+---------+-------+-------+
@@ -235,13 +235,13 @@ if err != nil {
 
 ```
 # Profile
-# Rank Query ID                            Response time Calls  R/Call V/M
-# ==== =================================== ============= ====== ====== ===
-#    1 0xFFFCA4D67EA0A788813031B8BBC3B329  38.0499 37.1%  10806 0.0035  0.00 COMMIT
-#    2 0x9C6C682008AE0D08F3E2A0049B030C70  17.0417 16.6%   4434 0.0038  0.00 SELECT isu_condition
-#    3 0xAC9E2250E1642BFE9823A9B9ECA1A419  16.5273 16.1%  43022 0.0004  0.00 SELECT isu_condition
-#    4 0xDA556F9115773A1A99AA0165670CE848  13.4826 13.1% 144896 0.0001  0.00 ADMIN PREPARE
-#    5 0xB8B32624C3268C0925657C305C0ED778   3.7965  3.7%   7485 0.0005  0.00 INSERT isu_condition
+# Rank Query ID      Response time Calls  R/Call V/M
+# ==== ============= ============= ====== ====== ===
+#    1 0xFFFCA4D6...  38.0499 37.1%  10806 0.0035  0.00 COMMIT
+#    2 0x9C6C6820...  17.0417 16.6%   4434 0.0038  0.00 SELECT isu_condition
+#    3 0xAC9E2250...  16.5273 16.1%  43022 0.0004  0.00 SELECT isu_condition
+#    4 0xDA556F91...  13.4826 13.1% 144896 0.0001  0.00 ADMIN PREPARE
+#    5 0xB8B32624...   3.7965  3.7%   7485 0.0005  0.00 INSERT isu_condition
 ```
 ```
 +-------+--------+----------------------------+---------+-------+-------+
@@ -289,13 +289,13 @@ if err != nil {
 
 ```
 # Profile
-# Rank Query ID                            Response time Calls  R/Call V/M
-# ==== =================================== ============= ====== ====== ===
-#    1 0xB8B32624C3268C0925657C305C0ED778  54.8096 37.1%   8842 0.0062  0.00 INSERT isu_condition
-#    2 0xAC9E2250E1642BFE9823A9B9ECA1A419  24.8300 16.8%  65251 0.0004  0.00 SELECT isu_condition
-#    3 0x9C6C682008AE0D08F3E2A0049B030C70  22.9734 15.6%   5142 0.0045  0.01 SELECT isu_condition
-#    4 0xDA556F9115773A1A99AA0165670CE848  20.4267 13.8% 180606 0.0001  0.00 ADMIN PREPARE
-#    5 0x5F580A12ADA1633C9634298BE5BD9422   7.3857  5.0%   1778 0.0042  0.01 SELECT isu_condition
+# Rank Query ID      Response time Calls  R/Call V/M
+# ==== ============= ============= ====== ====== ===
+#    1 0xB8B32624...  54.8096 37.1%   8842 0.0062  0.00 INSERT isu_condition
+#    2 0xAC9E2250...  24.8300 16.8%  65251 0.0004  0.00 SELECT isu_condition
+#    3 0x9C6C6820...  22.9734 15.6%   5142 0.0045  0.01 SELECT isu_condition
+#    4 0xDA556F91...  20.4267 13.8% 180606 0.0001  0.00 ADMIN PREPARE
+#    5 0x5F580A12...   7.3857  5.0%   1778 0.0042  0.01 SELECT isu_condition
 ```
 ```
 +-------+--------+----------------------------+---------+-------+-------+

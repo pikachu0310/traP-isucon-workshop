@@ -133,7 +133,7 @@ dsn := fmt.Sprintf("%v:%v@tcp(%v:%v)/%v?parseTime=true&loc=Asia%%2FTokyo&interpo
 スロークエリログから`ADMIN PREPARE`が消えていれば成功です。
 ::::
 
-## 課題 5: getTrend の N+1 クエリをなくす
+## 課題 5: getTrend の N+1 クエリをなくす {#n-plus-1}
 
 `getTrend`は、椅子 1 つごとに、最新の状態を取得するクエリを実行しています。椅子が増えると、クエリの数もどんどん増えてしまいます。  
 **1 回のクエリで、全部の椅子の最新の状態**を取得しましょう。

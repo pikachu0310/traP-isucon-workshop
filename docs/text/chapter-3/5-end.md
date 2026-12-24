@@ -4,6 +4,7 @@
 次にやることに迷ったら、次のどれかがおすすめです。
 
 - [課題](./5-Challenge)の残りを解いてみる
+- 次の練習に備えて、[チートシート](/text/chapter-4/3-Fastest)を自分用に書き換える
 - 自分でもっと改善してみる: 過去にtraPで同じ問題を解いたときの記録を見ると、改善ポイントが分かるかも？(コミットも残ってる！) → [PISCON2023-ISUCON11予選 感想戦](https://md.trap.jp/s/kGXyp73Y6)
 - 計測と改善をAIに頼んでみる → [AIで自走するISUCON実習](/text/chapter-5/0-AIAgentRoute)
 - 効きそうな改善を探す → [知見やメモ](/text/chapter-4/1-Chiken)
