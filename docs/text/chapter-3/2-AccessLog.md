@@ -1,16 +1,12 @@
 # アクセスログ (alp)
 
-アクセスログを解析して、**どの URL の処理を調べるか**を決めましょう。
+スロークエリログでは、遅い SQL が分かりました。今度はアクセスログを解析して、**どの URL の処理に時間がかかっているのか**を調べましょう。
 
-## nginx について
-nginxはWebサーバーアプリケーションで、リバースプロキシやロードバランサ、HTTPキャッシュなどの様々な機能を持っています。  
-ISUCONでは、サーバーに来たリクエストをメインのアプリケーションに転送するリバースプロキシとして初期状態から稼働していることが多いです。
+## アクセスログとは
 
-現在の状態では、`:80`に来たリクエストを`127.0.0.1:3000`で稼働している`isucondition.go.service`に転送する設定がされています。
-## nginx のアクセスログについて
-nginx は、アクセスログを出力します。  
-アクセスログとは、サーバーに来たリクエストの情報を記録したログのことです。  
-アクセスログを解析することで、どのようなリクエストが来ているか、どのリクエストがどのくらいの時間がかかっているかなどが分かります。   
+サーバーに来たリクエストの記録です。いつ、どの URL に来て、返すまでに何秒かかったのかなどが、1 行ずつ書かれています。
+
+このサーバーでは、リクエストを最初に受け取るのは **nginx** です。nginx は、`:80`に来たリクエストを、`127.0.0.1:3000`で動いている Go のアプリケーションに渡しています。すべてのリクエストが nginx を通るので、nginx のログを見れば全部分かります。
 
 ## アクセスログ解析ツールの導入
 今回は`alp`というアクセスログ解析ツールを使います。  
@@ -25,54 +21,38 @@ sudo install alp /usr/local/bin
 ```
 
 ## nginx のアクセスログの形式を変更する
-nginx のアクセスログの形式を変更します。  
-`/etc/nginx/nginx.conf`を開き、nginx の設定ファイルを書き換えます。   
-まずは元に戻せるように、設定ファイルをコピーしておきます。
+
+初期状態のログには、**処理にかかった時間が書かれていません**。`alp`で集計できるように、形式を変えましょう。
+
+サーバー上で、設定ファイルをコピーしてから開きます。
 ```shell
 sudo cp /etc/nginx/nginx.conf /etc/nginx/nginx.conf.bak
+sudo nano /etc/nginx/nginx.conf
 ```
-`sudo nano /etc/nginx/nginx.conf`で、以下の様に`access_log`の所を消し、`log_format`と`access_log`を追加しましょう。
 
-変更前:
-```nginx:line-numbers=20
-    include       /etc/nginx/mime.types;
-    default_type  application/octet-stream;
+`access_log`の行を消して、代わりに次の内容を追加します。
+```nginx
+access_log  /var/log/nginx/access.log  main; // [!code --]
+log_format ltsv "time:$time_local" // [!code ++]
+                "\thost:$remote_addr" // [!code ++]
+                "\tforwardedfor:$http_x_forwarded_for" // [!code ++]
+                "\treq:$request" // [!code ++]
+                "\tstatus:$status" // [!code ++]
+                "\tmethod:$request_method" // [!code ++]
+                "\turi:$request_uri" // [!code ++]
+                "\tsize:$body_bytes_sent" // [!code ++]
+                "\treferer:$http_referer" // [!code ++]
+                "\tua:$http_user_agent" // [!code ++]
+                "\treqtime:$request_time" // [!code ++]
+                "\tcache:$upstream_http_x_cache" // [!code ++]
+                "\truntime:$upstream_http_x_runtime" // [!code ++]
+                "\tapptime:$upstream_response_time" // [!code ++]
+                "\tvhost:$host"; // [!code ++]
 
-    log_format  main  '$remote_addr - $remote_user [$time_local] "$request" '
-                      '$status $body_bytes_sent "$http_referer" '
-                      '"$http_user_agent" "$http_x_forwarded_for"';
-
-    access_log  /var/log/nginx/access.log  main;
-
-    sendfile        on;
-    #tcp_nopush     on;
+access_log /var/log/nginx/access.log ltsv; // [!code ++]
 ```
-変更後:
-```nginx:line-numbers=20
-    include       /etc/nginx/mime.types;
-    default_type  application/octet-stream;
-    
-    log_format ltsv "time:$time_local"
-                    "\thost:$remote_addr"
-                    "\tforwardedfor:$http_x_forwarded_for"
-                    "\treq:$request"
-                    "\tstatus:$status"
-                    "\tmethod:$request_method"
-                    "\turi:$request_uri"
-                    "\tsize:$body_bytes_sent"
-                    "\treferer:$http_referer"
-                    "\tua:$http_user_agent"
-                    "\treqtime:$request_time"
-                    "\tcache:$upstream_http_x_cache"
-                    "\truntime:$upstream_http_x_runtime"
-                    "\tapptime:$upstream_response_time"
-                    "\tvhost:$host";
-    
-    access_log /var/log/nginx/access.log ltsv;
-    
-    sendfile        on;
-    #tcp_nopush     on;
-```
+`reqtime`が、リクエストを受け取ってから返し終わるまでの時間です。
+
 書き換えたら、以下のコマンドで文法をチェックして、設定を反映させましょう。
 ```shell
 sudo nginx -t
