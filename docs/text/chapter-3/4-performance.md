@@ -71,6 +71,7 @@ go tool pprof -no_browser -http=localhost:6070 "$(ls -t ~/pprof/*.pb.gz | head -
 sudo journalctl -u isucondition.go.service --no-pager | grep '"level":"ERROR"' | tail -n 10
 ```
 `Bad isu_uuid`は、ベンチマーカーがわざと間違ったリクエストを送ったときのものなので、気にしなくて大丈夫です。何も出ないときは、`sudo journalctl -u isucondition.go.service -n 30 --no-pager`で、アプリが起動できているかを見ましょう。
+
 3. **原因が分からない**: 最後のコミットを取り消して、動いていた状態に戻します。自分の PC 上で次のコマンドを実行したら、もう一度`~/before.sh`を実行しましょう。
 ```shell [自分の PC]
 git revert --no-edit HEAD
