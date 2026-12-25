@@ -1,5 +1,7 @@
 # pprof
 
+**Go のどの関数が遅いのか**を見つけて、最初のコードの改善をします。このページの最後で、スコアが上がります！
+
 ## pprofとは
 
 [pprof](https://pkg.go.dev/net/http/pprof) は、Go言語用の計測データ解析・視覚化ツールです。
@@ -126,9 +128,84 @@ go tool pprof -no_browser -http=localhost:6070 "$(ls -t ~/pprof/*.pb.gz | head -
 ![](3-img/img_2.png)
 
 ## ボトルネックを発見する
-Flame Graph を見ると、main.getTrend が一番横に大きく、CPU時間を使っていることがわかります。  
-また、main.getIsuCondition や main.postIsuCondition もそれなりにCPU時間を使っていることがわかります。  
-これで、今現在は main.getTrend がボトルネックになっていそうだということが分かり、他にも改善の余地があることがわかりました！  
+Flame Graph を見ると、`main.getTrend`が一番横に大きく、CPU時間を使っていることがわかります。  
+`main.getIsuCondition`や`main.postIsuCondition`もそれなりに使っているので、他にも改善の余地がありそうです。まずは、一番大きい`getTrend`から直しましょう！
 
-ここまでで、計測に必要なツールの使い方が分かりました！  
-次のページでは、実際に 計測、ボトルネックの発見、改善 を行いましょう！
+:::tip アクセスログの 1 位は`postIsuCondition`だったのに？
+アクセスログの時間には、データベースを待っている時間や、順番待ちの時間も入っています。pprof で見えるのは、Go が CPU を使っている時間だけです。  
+`getTrend`が CPU を空ければ、ほかのリクエストも速くなります。`postIsuCondition`は、次のページで直します。
+:::
+
+## getTrend を直す {#fix-gettrend}
+
+`getTrend`は、トップページの「みんなのISU」を作る関数です。自分の PC で`go/main.go`を開いて、`func getTrend`で検索しましょう。  
+椅子 1 つごとに、次の処理をしています。
+
+```go
+conditions := []IsuCondition{}
+err = db.Select(&conditions,
+	"SELECT * FROM `isu_condition` WHERE `jia_isu_uuid` = ? ORDER BY timestamp DESC",
+	isu.JIAIsuUUID,
+)
+if err != nil {
+	c.Logger().Errorf("db error: %v", err)
+	return c.NoContent(http.StatusInternalServerError)
+}
+
+if len(conditions) > 0 {
+	isuLastCondition := conditions[0]
+	// (省略)
+```
+
+`conditions[0]`、つまり**最新の 1 件しか使っていない**のに、全件を取得していますね！  
+しかも、このクエリはスロークエリログの 1 位と一致しています。これこそがボトルネックです！
+
+SQL の最後に`LIMIT 1`を付けて、1 件だけ取得するようにしましょう。
+
+```go
+err = db.Select(&conditions,
+	"SELECT * FROM `isu_condition` WHERE `jia_isu_uuid` = ? ORDER BY timestamp DESC", // [!code --]
+	"SELECT * FROM `isu_condition` WHERE `jia_isu_uuid` = ? ORDER BY timestamp DESC LIMIT 1", // [!code ++]
+	isu.JIAIsuUUID,
+)
+```
+
+保存したら、GitHub に送ります。
+```shell [自分の PC]
+git add go/main.go
+git commit -m ":zap: getTrend で最新の 1 件だけ取得する"
+git push
+```
+サーバーで取り込んで、ビルドと再起動をします。前のログも空にしておきましょう。
+```shell [サーバー]
+cd ~/webapp
+git pull --ff-only
+cd go
+go build -o isucondition .
+sudo systemctl restart isucondition.go.service
+sudo truncate -s 0 /var/log/mysql/mariadb-slow.log /var/log/nginx/access.log
+```
+ベンチマークを回しましょう！
+```
+18:33:09.894377 score: 26328(26330 - 2) : pass
+18:33:09.894388 deduction: 0 / timeout: 22
+```
+スコアが伸びました！やった！  
+初めて、**自分でコードを直して**速くしましたね！
+
+もう一度 pprof で計測すると、`getTrend`の幅がずっと狭くなりました。練習用の環境では、全体の約 4 割から約 1 割に減っています。
+
+![getTrendを改善したあとのFlame Graph](4-img/img.png)
+
+:::details スコアが変わらない、ベンチマークが失敗するとき
+- `go build`でエラーが出ていませんか？表示された行番号の所を直して、push からやり直しましょう。
+- サーバーで`grep -n "timestamp DESC LIMIT 1" ~/webapp/go/main.go`を実行してみましょう。何も出なければ、変更がサーバーに届いていません。push と`git pull`を確認しましょう。
+- ビルドと再起動を忘れていませんか？
+:::
+
+:::tip `getTrend`は、まだ速くできる
+`getTrend`は、椅子の数だけクエリを実行しています。これが、[遅くなる原因](/text/chapter-1/3-WhySlow)で紹介した N+1 クエリです。1 回のクエリで全部の椅子の最新の状態を取れれば、もっと速くなります。[課題 5](./5-Challenge#n-plus-1)で挑戦します。
+:::
+
+これで、計測に必要なツールの使い方が分かって、計測 → 原因 → 改善 の流れも 1 周できました！  
+次のページでは、この流れをどんどん繰り返して、スコアを伸ばしていきます！

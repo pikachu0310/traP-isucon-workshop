@@ -1,11 +1,10 @@
 # 計測、ボトルネックの発見、改善！
 
-いよいよ、アプリケーションを改善していきます！この章では、次の 4 つを順番に改善します。
+ここからは、計測と改善をどんどん繰り返します！このページでは、次の 3 つを順番に改善します。
 
 | やること | スコア |
 | --- | ---: |
-| 前の章まで（複合 Index を追加） | 20824 |
-| [`getTrend`で、最新の 1 件だけ取る](#gettrend-の改善) | 26328 |
+| 前のページまで | 26328 |
 | [`postIsuCondition`で、まとめて INSERT する](#postisucondition-の改善) | 29936 |
 | [不要なトランザクションを削除する](#remove-transactions) | 30770 |
 | [不要なログを削除する](#remove-logs) | 36141 |
@@ -13,7 +12,7 @@
 スコアは 2024 年に計測したときの例です。実行するたびに変わるので、**改善する前の自分のスコア**と比べましょう。
 
 :::tip 答えが見たくなったら
-この章でやっている改善は、すべて[このリポジトリのコミット](https://github.com/pikachu0310/PISCON2024-workshop/commits/main/)で見られます。
+前のページとこのページの改善は、すべて[このリポジトリのコミット](https://github.com/pikachu0310/PISCON2024-workshop/commits/main/)で見られます。
 :::
 
 ## 計測をコマンド 1 つでできるようにする {#scripts}
@@ -56,7 +55,7 @@ chmod +x ~/before.sh ~/after.sh
 3. 負荷がかかっている間に、`go tool pprof http://localhost:6060/debug/pprof/profile?seconds=30`を実行する（終わったら`exit`で抜ける）
 4. ベンチマークが終わったら、`~/after.sh`を実行する
 
-pprof の結果は、[前の章](./3-pprof#計測結果の可視化)と同じ方法でブラウザに表示できます。最新のファイルは、次のコマンドで開けます。
+pprof の結果は、[前のページ](./3-pprof#計測結果の可視化)と同じ方法でブラウザに表示できます。最新のファイルは、次のコマンドで開けます。
 ```shell [サーバー]
 go tool pprof -no_browser -http=localhost:6070 "$(ls -t ~/pprof/*.pb.gz | head -n 1)"
 ```
@@ -78,73 +77,7 @@ git revert --no-edit HEAD
 git push
 ```
 
-では、計測してみましょう！複合 Index を貼ったあとの結果は、次のようになりました。
-
-```
-# Profile
-# Rank Query ID      Response time Calls  R/Call V/M
-# ==== ============= ============= ====== ====== ===
-#    1 0x931A992E...  44.3574 33.0%  15928 0.0028  0.01 SELECT isu_condition
-#    2 0xFFFCA4D6...  39.4337 29.3%   9213 0.0043  0.00 COMMIT
-#    3 0xB8B32624...  14.8722 11.1%  73074 0.0002  0.00 INSERT isu_condition
-#    4 0x9C6C6820...  14.1167 10.5%   3253 0.0043  0.01 SELECT isu_condition
-#    5 0xDA556F91...  12.1349  9.0% 139535 0.0001  0.00 ADMIN PREPARE
-```
-```
-+-------+--------+----------------------------+---------+-------+-------+
-| COUNT | METHOD | URI                        | SUM     | AVG   | P95   |
-+-------+--------+----------------------------+---------+-------+-------+
-| 74401 | POST   | /api/condition/[a-f0-9\-]+ | 550.121 | 0.007 | 0.052 |
-| 8988  | GET    | /api/isu/[a-f0-9\-]+       | 303.594 | 0.034 | 0.088 |
-| 207   | GET    | /api/trend                 | 197.143 | 0.952 | 1.008 |
-| 3940  | GET    | /api/condition/[a-f0-9\-]+ | 192.482 | 0.049 | 0.112 |
-| 985   | GET    | /api/isu                   | 51.072  | 0.052 | 0.112 |
-+-------+--------+----------------------------+---------+-------+-------+
-```
-:::info アクセスログの出力例について
-この章の出力例は、`$`の付いていない正規表現で集計したものです。`/api/isu/（UUID）/icon`と`/graph`も、`/api/isu/[a-f0-9\-]+`の行にまとまっています。
-:::
-![複合Indexを貼ったあとのFlame Graph](3-img/img_2.png)
-
-## getTrend の改善
-Flame Graph を見ると、`getTrend`が大量に処理時間を消費しています。`go/main.go`の`getTrend`を見てみましょう。  
-椅子 1 つごとに、次の処理をしています。
-
-```go
-conditions := []IsuCondition{}
-err = db.Select(&conditions,
-	"SELECT * FROM `isu_condition` WHERE `jia_isu_uuid` = ? ORDER BY timestamp DESC",
-	isu.JIAIsuUUID,
-)
-if err != nil {
-	c.Logger().Errorf("db error: %v", err)
-	return c.NoContent(http.StatusInternalServerError)
-}
-
-if len(conditions) > 0 {
-	isuLastCondition := conditions[0]
-	// (省略)
-```
-
-`conditions[0]`、つまり**最新の 1 件しか使っていない**のに、全件を取得していますね！  
-しかも、このクエリはスロークエリログの 1 位と一致しています。これこそがボトルネックです！
-
-SQL の最後に`LIMIT 1`を付けて、1 件だけ取得するようにしましょう。
-
-```go
-err = db.Select(&conditions,
-	"SELECT * FROM `isu_condition` WHERE `jia_isu_uuid` = ? ORDER BY timestamp DESC", // [!code --]
-	"SELECT * FROM `isu_condition` WHERE `jia_isu_uuid` = ? ORDER BY timestamp DESC LIMIT 1", // [!code ++]
-	isu.JIAIsuUUID,
-)
-```
-
-commit して push したら、`~/before.sh`を実行して、ベンチマークを回しましょう！
-```
-18:33:09.894377 score: 26328(26330 - 2) : pass
-18:33:09.894388 deduction: 0 / timeout: 22
-```
-スコアが伸びました！やった！本当に狙ったところが改善されたのか、計測結果も見ましょう。
+では、計測してみましょう！前のページで`getTrend`を直したあとの結果は、次のようになりました。
 
 ```
 # Profile
@@ -167,13 +100,11 @@ commit して push したら、`~/before.sh`を実行して、ベンチマーク
 | 1694  | GET    | /api/isu                   | 65.640  | 0.039 | 0.072 |
 +-------+--------+----------------------------+---------+-------+-------+
 ```
-![getTrendを改善したあとのFlame Graph](4-img/img.png)
-
-1 位だった`SELECT`がなくなり、`LIMIT 1`を付けたクエリが 4 位に入りました。1 回の時間（`R/Call`）も、`0.0028`秒から`0.0005`秒になっています。改善されましたね！
-
-:::tip `getTrend`は、まだ速くできる
-`getTrend`は、椅子の数だけクエリを実行しています。これが、[遅くなる原因](/text/chapter-1/3-WhySlow)で紹介した N+1 クエリです。1 回のクエリで全部の椅子の最新の状態を取れれば、もっと速くなります。
+:::info アクセスログの出力例について
+この章の出力例は、`$`の付いていない正規表現で集計したものです。`/api/isu/（UUID）/icon`と`/graph`も、`/api/isu/[a-f0-9\-]+`の行にまとまっています。
 :::
+
+直す前の[スロークエリログの結果](./1-SlowQueryLog#next-bottleneck)と比べると、1 位だった`SELECT`がなくなり、`LIMIT 1`を付けたクエリが 4 位に入りました。1 回の時間（`R/Call`）も、`0.0026`秒から`0.0005`秒になっています。狙ったところが改善されていますね！
 
 ## postIsuCondition の改善
 次に、アクセスログ 1 位の`POST /api/condition/`の処理、`postIsuCondition`を見ていきます。
@@ -228,7 +159,8 @@ if err != nil {
 }
 ```
 
-高速化が期待できますが、計測するまでわからない！改善したら、計測！
+高速化が期待できますが、計測するまでわからない！改善したら、計測！  
+commit と push をしてから、`~/before.sh` → ベンチマーク → `~/after.sh`の順番で実行します。
 ```
 19:12:47.735673 score: 29936(29938 - 2) : pass
 19:12:47.735696 deduction: 0 / timeout: 24
@@ -281,7 +213,57 @@ if err != nil {
 :::
 
 上の 3 つの関数で、`db.Beginx()`、`tx.Rollback()`、`tx.Commit()`と、そのエラー処理を消して、残った`tx`を`db`に置き換えましょう。`generateIsuGraphResponse`の引数の型も、`*sqlx.Tx`から`*sqlx.DB`に変えます。  
-[変更の例](https://github.com/pikachu0310/PISCON2024-workshop/compare/ecb87d4...3051f9a)
+
+例えば、`postIsuCondition`は次のようになります。
+```go
+tx, err := db.Beginx() // [!code --]
+if err != nil { // [!code --]
+	c.Logger().Errorf("db error: %v", err) // [!code --]
+	return c.NoContent(http.StatusInternalServerError) // [!code --]
+} // [!code --]
+defer tx.Rollback() // [!code --]
+
+var count int
+err = tx.Get(&count, "SELECT COUNT(*) FROM `isu` WHERE `jia_isu_uuid` = ?", jiaIsuUUID) // [!code --]
+err = db.Get(&count, "SELECT COUNT(*) FROM `isu` WHERE `jia_isu_uuid` = ?", jiaIsuUUID) // [!code ++]
+// (省略)
+
+_, err = tx.Exec(query, values...) // [!code --]
+_, err = db.Exec(query, values...) // [!code ++]
+if err != nil {
+	c.Logger().Errorf("db error: %v", err)
+	return c.NoContent(http.StatusInternalServerError)
+}
+
+err = tx.Commit() // [!code --]
+if err != nil { // [!code --]
+	c.Logger().Errorf("db error: %v", err) // [!code --]
+	return c.NoContent(http.StatusInternalServerError) // [!code --]
+} // [!code --]
+
+return c.NoContent(http.StatusAccepted)
+```
+
+:::details `getIsuGraph`と`generateIsuGraphResponse`の答え
+`getIsuGraph`も同じように`db.Beginx()`から`tx.Rollback()`までと、`tx.Commit()`とそのエラー処理を消して、`tx.Get`を`db.Get`に変えます。`generateIsuGraphResponse`は、渡す側と受け取る側の両方を変えます。
+```go
+res, err := generateIsuGraphResponse(tx, jiaIsuUUID, date) // [!code --]
+res, err := generateIsuGraphResponse(db, jiaIsuUUID, date) // [!code ++]
+```
+```go
+func generateIsuGraphResponse(tx *sqlx.Tx, jiaIsuUUID string, graphDate time.Time) ([]GraphResponse, error) { // [!code --]
+func generateIsuGraphResponse(db *sqlx.DB, jiaIsuUUID string, graphDate time.Time) ([]GraphResponse, error) { // [!code ++]
+```
+```go
+rows, err := tx.Queryx("SELECT * FROM `isu_condition` WHERE `jia_isu_uuid` = ? ORDER BY `timestamp` ASC", jiaIsuUUID) // [!code --]
+rows, err := db.Queryx("SELECT * FROM `isu_condition` WHERE `jia_isu_uuid` = ? ORDER BY `timestamp` ASC", jiaIsuUUID) // [!code ++]
+```
+:::
+
+`undefined: tx`というエラーが出たら、`tx`が残っています。表示された行を`db`に直しましょう。  
+全部の変更は、[変更の例](https://github.com/pikachu0310/PISCON2024-workshop/compare/ecb87d4...3051f9a)で見られます。
+
+終わったら、これまでと同じように commit と push をして、計測します。
 
 ```
 21:33:06.915302 score: 30770(30772 - 2) : pass

@@ -33,6 +33,8 @@ ISUCON では、主にデータベースとアプリケーションを改善し�
 SELECT * FROM isu_condition WHERE jia_isu_uuid = 'ある椅子のID';
 ```
 
+これは SQL という、データベースへのお願いを書く言葉です。`isu_condition`テーブルから（`FROM`）、`jia_isu_uuid`がこの ID の行だけを（`WHERE`）、全部の列で取り出して（`SELECT *`）、という意味です。
+
 何も準備していないと、データベース君は **7 万行を最初から最後まで全部**見ます。どこにあるのか分からないからです。
 
 ここで使うのが **Index（索引）** です。教科書の最後にある索引と同じで、「この椅子の状態はここにある」と分かるので、必要な行だけを見れば済みます。
@@ -86,7 +88,7 @@ for _, isu := range isuList {
 | --- | --- | --- |
 | 1. たくさんの行を調べている | pt-query-digest | [Index を貼る](/text/chapter-3/1-SlowQueryLog) |
 | 2. 何度も実行している | pt-query-digest、alp | [N+1 クエリをなくす](/text/chapter-3/5-Challenge#n-plus-1) |
-| 3. 使わないものを取得、送信 | alp、pprof | [最新の 1 件だけ取る](/text/chapter-3/4-performance#gettrend-の改善) |
+| 3. 使わないものを取得、送信 | alp、pprof | [最新の 1 件だけ取る](/text/chapter-3/3-pprof#fix-gettrend) |
 | 4. 計算や待ち時間 | pprof、pt-query-digest | [まとめて INSERT する](/text/chapter-3/4-performance#postisucondition-の改善) |
 | 5. サーバーの力が足りない | htop | [データベースを 2 台目に移す](/text/chapter-3/5-Challenge#multiple-servers) |
 
