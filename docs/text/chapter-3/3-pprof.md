@@ -131,6 +131,11 @@ go tool pprof -no_browser -http=localhost:6070 "$(ls -t ~/pprof/*.pb.gz | head -
 Flame Graph を見ると、`main.getTrend`が一番横に大きく、CPU時間を使っていることがわかります。  
 `main.getIsuCondition`や`main.postIsuCondition`もそれなりに使っているので、他にも改善の余地がありそうです。まずは、一番大きい`getTrend`から直しましょう！
 
+:::tip アクセスログの 1 位は`postIsuCondition`だったのに？
+アクセスログの時間には、データベースを待っている時間や、順番待ちの時間も入っています。pprof で見えるのは、Go が CPU を使っている時間だけです。  
+`getTrend`が CPU を空ければ、ほかのリクエストも速くなります。`postIsuCondition`は、次のページで直します。
+:::
+
 ## getTrend を直す {#fix-gettrend}
 
 `getTrend`は、トップページの「みんなのISU」を作る関数です。自分の PC で`go/main.go`を開いて、`func getTrend`で検索しましょう。  
@@ -188,7 +193,7 @@ sudo truncate -s 0 /var/log/mysql/mariadb-slow.log /var/log/nginx/access.log
 スコアが伸びました！やった！  
 初めて、**自分でコードを直して**速くしましたね！
 
-もう一度 pprof で計測すると、`getTrend`が小さくなっています。
+もう一度 pprof で計測すると、`getTrend`の幅がずっと狭くなりました。練習用の環境では、全体の約 4 割から約 1 割に減っています。
 
 ![getTrendを改善したあとのFlame Graph](4-img/img.png)
 

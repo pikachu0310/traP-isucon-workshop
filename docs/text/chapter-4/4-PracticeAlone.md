@@ -82,7 +82,7 @@ cd ~/bench
 | --- | --- |
 | ポータル、GitHub ID の登録、`ssh isucon@...`（第 2 章の最初の 2 ページ） | 飛ばして、上の方法でサーバーに入る |
 | ブラウザで`http://パブリックIPアドレス/`を開く | Multipass の IP アドレスは、自分の PC で`multipass info isucon11q`を実行すると分かる |
-| `ssh -L 6070:localhost:6070 isucon@...`（pprof） | AWS は`ubuntu@...`で同じようにつなぐ。Multipass はつながなくてよいので、pprof のコマンドの`-http=localhost:6070`を`-http=0.0.0.0:6070`にして、`http://IPアドレス:6070`を開く |
+| `ssh -L 6070:localhost:6070 isucon@...`（pprof） | AWS は`ubuntu@...`で同じようにつないで、`isucon`ユーザーに切り替える。Multipass はつながなくてよいので、pprof のコマンドの`-http=localhost:6070`を`-http=0.0.0.0:6070`にして、`http://IPアドレス:6070`を開く |
 | データベースを 2 台目に移す（課題 10） | 2 台目のサーバーも必要なので、飛ばしてよい |
 
 準備ができたら、[ベンチマーカーを動かして、計測しよう](/text/chapter-2/3-StartISUCON)に進みましょう！
