@@ -258,7 +258,7 @@ ALTER TABLE isu_condition ADD INDEX jia_isu_uuid_timestamp_index (jia_isu_uuid, 
 `(jia_isu_uuid, timestamp)`は、「椅子ごとにまとめて、その中を時刻の順に並べた」索引です。逆の`(timestamp, jia_isu_uuid)`だと、1 つの椅子の行があちこちに散らばってしまいます。まずは、`WHERE`の`=`で絞り込むカラムを先に書きましょう。
 :::
 
-## 次のボトルネックはどこ？
+## 次のボトルネックはどこ？ {#next-bottleneck}
 
 もう一度、結果を見てみます。
 ```
