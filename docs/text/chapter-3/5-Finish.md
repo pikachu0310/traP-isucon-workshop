@@ -55,7 +55,7 @@ systemctl is-active nginx mysql isucondition.go.service
 :::
 
 :::details データベースを 2 台目に移した人
-両方のサーバーを再起動しましょう。1 台目のデータベースは止めたので、1 台目で`mysql`が`enabled`や`active`にならないのは正しい状態です。その代わりに、2 台目で`enabled`と`active`になっていることを確認してください。
+両方のサーバーを再起動しましょう。1 台目のデータベースは使っていないので、1 台目の`mysql`は`disabled`や`inactive`でも大丈夫です。その代わりに、2 台目の`mysql`が`enabled`と`active`になっていることを確認してください。
 :::
 
 ## 3. 最後のベンチマークを回す
