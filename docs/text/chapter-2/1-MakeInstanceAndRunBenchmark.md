@@ -3,7 +3,7 @@
 以下、PISCON(部内ISUCON)開催時かつISUCON11予選の問題を使って説明します。
 
 :::info PISCON Portalが開けないとき
-PISCON Portalは、開催期間中だけ使えます。それ以外のときに練習したい人は、[aws-isucon](https://github.com/matsuu/aws-isucon) を使うと、自分のAWSアカウントに同じ問題の環境を作れます（サーバーの料金がかかります）。
+PISCON Portalは、開催期間中だけ使えます。それ以外のときは、同じ問題の環境を自分で用意すれば、この教材を最後まで進められます。→ [1 人で練習する環境を作る](/text/chapter-4/4-PracticeAlone)
 :::
 
 ## ログイン

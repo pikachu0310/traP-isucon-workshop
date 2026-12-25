@@ -181,3 +181,8 @@
 .vp-doc div[data-where] > .lang {
   display: none;
 }
+
+/* 長い関数名や URL のある表で、ほかの列が 1 文字ずつ折り返されないようにする */
+.vp-doc td {
+  min-width: 5.5em;
+}

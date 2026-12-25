@@ -1,8 +1,12 @@
+<script setup>
+import IndexDiagram from '../../.vitepress/components/IndexDiagram.vue'
+</script>
+
 # スロークエリログ (pt-query-digest)
 
 最初の計測です！**どの SQL に時間がかかっているのか**を調べて、データベースの一番遅いところを直しましょう。
 
-このページで、スコアが 2 倍になります。
+このページだけで、**計測する → 原因を見つける → 直す → 点が上がる**を 2 周します。1 周目で、スコアが 2 倍になります！
 
 ## スロークエリログを有効にする
 
@@ -115,7 +119,7 @@ sudo pt-query-digest --filter 'length($event->{arg}) <= 2000' /var/log/mysql/mar
 回数は 6 位の`ADMIN PREPARE`よりずっと少ないので、1 回が遅そうですね。
 
 :::tip `COMMIT`が 1 位になったら
-サーバーのディスクが遅いと、`COMMIT`が 1 位になることがあります。`COMMIT`はあとのページで改善するので、まずは`SELECT`の中で一番上の SQL を見ましょう。
+`COMMIT`は、書き込んだデータを確定する SQL です。サーバーのディスクが遅いと、1 位になることがあります。あとのページで改善するので、まずは`SELECT`の中で一番上の SQL を見ましょう。
 :::
 
 ## なぜ遅いのかを調べる
@@ -138,6 +142,8 @@ SELECT * FROM `isu_condition` WHERE `jia_isu_uuid` = '9bf796ff-623a-4f24-8f67-46
 合計で 9354 万行も調べたのに、返したのは 132 万行だけです。ほとんどの行は、見るだけ無駄だったということですね。
 
 ### EXPLAIN で、探し方を確かめる
+
+1 位の SQL は、「ある椅子の状態を、時刻（`timestamp`）の新しい順に全部取り出す」というものです。
 
 `EXPLAIN`を SQL の前に付けると、データベースがどうやって行を探すのかを教えてくれます。データベースに入って、自分の結果に出てきた SQL で試してみましょう。
 ```shell [サーバー]
@@ -227,6 +233,8 @@ less $(ls -t ~/log/mysql-slow.log-* | head -n 1)
 `key`に、さっき貼った Index が出てきました。残っているのは`Using filesort`です。これは、見つけた行を`ORDER BY`の順番に**並べ替えている**という意味です。
 
 ここで使えるのが、**複合 Index** です。`jia_isu_uuid`と`timestamp`をセットで Index にすると、最初から時刻の順番に並んでいるので、並べ替えがいらなくなります。
+
+<IndexDiagram />
 
 `sql/0_Schema.sql`に追加した行を書き換えます。
 ```sql
